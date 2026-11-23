@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude-models · Claude models in a nutshell</title>
+<meta name="description" content="Claude models in a nutshell: which Claude model and which effort level for which task. Engineering and management infographics, in French and English, with an archive of past editions.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap">
+<style>
+:root{--bg:#F4F5F7;--surface:#FFFFFF;--ink:#1A1F2B;--muted:#5A6170;--rule:#D5D8DF;--accent:#1F5FAD;--soft:#EEF3FA;color-scheme:light}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#11141A;--surface:#191D25;--ink:#E6E8EE;--muted:#A2A9B6;--rule:#2C323E;--accent:#7FB0EC;--soft:#1C2535;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#11141A;--surface:#191D25;--ink:#E6E8EE;--muted:#A2A9B6;--rule:#2C323E;--accent:#7FB0EC;--soft:#1C2535;color-scheme:dark}
+*{box-sizing:border-box}
+html[lang="fr"] .en,html[lang="en"] .fr{display:none}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 'IBM Plex Sans',system-ui,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:40px 16px 64px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:40px}
+.top a{color:var(--muted);text-decoration:none;font-size:15px}
+.top a:hover{color:var(--ink);text-decoration:underline}
+.lang{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.lang button{font:inherit;font-size:14px;font-weight:600;padding:8px 14px;min-height:40px;border:0;background:var(--surface);color:var(--muted);cursor:pointer}
+.lang button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.eyebrow{font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;letter-spacing:.12em;color:var(--accent);margin:0 0 10px;text-transform:uppercase}
+h1{font-size:clamp(36px,7vw,60px);line-height:1.05;letter-spacing:-.02em;margin:0 0 12px}
+.tagline{font-size:clamp(19px,3vw,24px);margin:0 0 16px;font-weight:500}
+.intro{color:var(--muted);max-width:680px;margin:0 0 40px;font-size:17px}
+h2{font-size:22px;margin:0 0 16px;letter-spacing:-.01em}
+.cur{margin-bottom:48px}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+.vcard{background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:22px;display:flex;flex-direction:column;gap:8px}
+.vkind{margin:0;font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+.vcard h3{margin:0;font-size:24px}
+.vcard p{margin:0;color:var(--muted)}
+.vlinks{margin-top:auto;padding-top:10px}
+.vlinks a,.hlinks a{color:var(--accent);font-weight:600;text-decoration:none}
+.vlinks a:hover,.hlinks a:hover{text-decoration:underline}
+.hist{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+.hist li{padding:18px 0;border-bottom:1px solid var(--rule);display:grid;grid-template-columns:220px minmax(0,1fr);gap:4px 24px}
+.hist li p{margin:0}
+.hist .hlinks{grid-column:2}
+.hdate{font-weight:600;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.badge{font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;background:var(--soft);color:var(--accent);padding:2px 7px;border-radius:4px}
+@media (max-width:640px){.hist li{grid-template-columns:1fr}.hist .hlinks{grid-column:1}}
+footer{margin-top:48px;color:var(--muted);font-size:14px}
+footer a{color:inherit}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top">
+<a href="../">← 84piranhas · <span class="fr" lang="fr">projets</span><span class="en" lang="en">projects</span></a>
+<div class="lang" role="group" aria-label="Langue / Language">
+<button type="button" data-lang="fr" aria-pressed="true">FR</button>
+<button type="button" data-lang="en" aria-pressed="false">EN</button>
+</div>
+</div>
+<header>
+<p class="eyebrow">Claude · <span class="fr" lang="fr">infographies</span><span class="en" lang="en">infographics</span></p>
+<h1>Claude-models</h1>
+<p class="tagline">Claude models in a nutshell</p>
+<p class="intro"><span class="fr" lang="fr">Quel modèle Claude, et quel niveau d'effort, pour quelle tâche ? Deux affiches sourcées, l'une pour les équipes d'ingénierie, l'autre pour la direction : prix, scores, coût par tâche, taux d'hallucination et temps, chaque chiffre étiqueté selon sa fiabilité. Les éditions précédentes restent consultables.</span><span class="en" lang="en">Which Claude model, and which effort level, for which task? Two sourced posters, one for engineering teams and one for management: prices, scores, cost per task, hallucination rates and time, every figure labelled by how reliable it is. Past editions stay available.</span></p>
+</header>
+<section class="cur" aria-labelledby="cur-h">
+<h2 id="cur-h"><span class="fr" lang="fr">Édition actuelle · 23 novembre 2026</span><span class="en" lang="en">Current edition · November 23, 2026</span></h2>
+<div class="vgrid">
+<article class="vcard">
+<p class="vkind"><span class="fr" lang="fr">Version</span><span class="en" lang="en">Version</span></p>
+<h3><span class="fr" lang="fr">Ingénierie</span><span class="en" lang="en">Engineering</span></h3>
+<p><span class="fr" lang="fr">La gamme, la matrice modèle × effort, les mesures indépendantes (réussite, coût, hallucination, temps), les leviers d'API et les limites des données.</span><span class="en" lang="en">The lineup, the model × effort matrix, independent measurements (success, cost, hallucination, time), API levers and the limits of the data.</span></p>
+<div class="vlinks">
+<a class="fr" lang="fr" href="fr/2026-11-23/ingenierie.html">Ouvrir l'affiche →</a>
+<a class="en" lang="en" href="en/2026-11-23/engineering.html">Open the poster →</a>
+</div>
+</article><article class="vcard">
+<p class="vkind"><span class="fr" lang="fr">Version</span><span class="en" lang="en">Version</span></p>
+<h3><span class="fr" lang="fr">Direction</span><span class="en" lang="en">Management</span></h3>
+<p><span class="fr" lang="fr">Le rôle de chaque modèle, une règle de décision en quatre étapes et trois messages clés.</span><span class="en" lang="en">What each model is for, a four-step decision rule and three key messages.</span></p>
+<div class="vlinks">
+<a class="fr" lang="fr" href="fr/2026-11-23/direction.html">Ouvrir l'affiche →</a>
+<a class="en" lang="en" href="en/2026-11-23/management.html">Open the poster →</a>
+</div>
+</article>
+</div>
+</section>
+<section aria-labelledby="hist-h">
+<h2 id="hist-h"><span class="fr" lang="fr">Historique</span><span class="en" lang="en">History</span></h2>
+<ol class="hist">
+<li>
+<div class="hdate"><time datetime="2026-11-23"><span class="fr" lang="fr">23 novembre 2026</span><span class="en" lang="en">November 23, 2026</span></time><span class="badge"><span class="fr" lang="fr">actuelle</span><span class="en" lang="en">current</span></span></div>
+<p><span class="fr" lang="fr">Fable 5.2 remplace Fable 5.1 (−20 % sur les prix) ; indice Artificial Analysis v5.0.1 ; taux d&#x27;hallucination AA-Omniscience v1.1.</span><span class="en" lang="en">Fable 5.2 replaces Fable 5.1 (prices down 20%); Artificial Analysis Intelligence Index v5.0.1; AA-Omniscience v1.1 hallucination rates.</span></p>
+<p class="hlinks"><span class="fr" lang="fr"><a href="fr/2026-11-23/ingenierie.html">Ingénierie</a> · <a href="fr/2026-11-23/direction.html">Direction</a></span><span class="en" lang="en"><a href="en/2026-11-23/engineering.html">Engineering</a> · <a href="en/2026-11-23/management.html">Management</a></span></p>
+</li><li>
+<div class="hdate"><time datetime="2026-11-01"><span class="fr" lang="fr">1ᵉʳ novembre 2026</span><span class="en" lang="en">November 1, 2026</span></time></div>
+<p><span class="fr" lang="fr">Première édition : Fable 5.1, Opus 5.5, Sonnet 5.5 et Haiku 5.5.</span><span class="en" lang="en">First edition: Fable 5.1, Opus 5.5, Sonnet 5.5 and Haiku 5.5.</span></p>
+<p class="hlinks"><span class="fr" lang="fr"><a href="fr/2026-11-01/ingenierie.html">Ingénierie</a> · <a href="fr/2026-11-01/direction.html">Direction</a></span><span class="en" lang="en"><a href="en/2026-11-01/engineering.html">Engineering</a> · <a href="en/2026-11-01/management.html">Management</a></span></p>
+</li>
+</ol>
+</section>
+<footer>
+<span class="fr" lang="fr">Sources : documentation et annonces Anthropic, mesures indépendantes Artificial Analysis ; le détail figure au pied de chaque affiche. Ces affiches ne remplacent pas une évaluation sur vos propres cas d'usage.</span><span class="en" lang="en">Sources: Anthropic documentation and announcements, independent measurements by Artificial Analysis; details at the foot of each poster. These posters are no substitute for evaluating models on your own use cases.</span>
+· <a href="https://github.com/84piranhas/projects/tree/main/Claude-models">Source</a>
+</footer>
+</div>
+<script>
+(function(){
+  var root=document.documentElement, btns=document.querySelectorAll('.lang button');
+  function set(l){root.lang=l;btns.forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.lang===l));});try{localStorage.setItem('cm-lang',l);}catch(e){}}
+  var q=new URLSearchParams(location.search).get('lang'), saved=null;
+  try{saved=localStorage.getItem('cm-lang');}catch(e){}
+  set(q==='fr'||q==='en'?q:(saved==='fr'||saved==='en'?saved:((navigator.language||'').toLowerCase().indexOf('fr')===0?'fr':'en')));
+  btns.forEach(function(b){b.addEventListener('click',function(){set(b.dataset.lang);});});
+})();
+</script>
+</body>
+</html>

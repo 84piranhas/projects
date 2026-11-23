@@ -1,0 +1,44 @@
+[
+  {
+    "date": "2026-11-23",
+    "label": {
+      "fr": "23 novembre 2026",
+      "en": "November 23, 2026"
+    },
+    "notes": {
+      "fr": "Fable 5.2 remplace Fable 5.1 (−20 % sur les prix) ; indice Artificial Analysis v5.0.1 ; taux d'hallucination AA-Omniscience v1.1.",
+      "en": "Fable 5.2 replaces Fable 5.1 (prices down 20%); Artificial Analysis Intelligence Index v5.0.1; AA-Omniscience v1.1 hallucination rates."
+    },
+    "pages": {
+      "fr": {
+        "eng": "fr/2026-11-23/ingenierie.html",
+        "mgmt": "fr/2026-11-23/direction.html"
+      },
+      "en": {
+        "eng": "en/2026-11-23/engineering.html",
+        "mgmt": "en/2026-11-23/management.html"
+      }
+    }
+  },
+  {
+    "date": "2026-11-01",
+    "label": {
+      "fr": "1ᵉʳ novembre 2026",
+      "en": "November 1, 2026"
+    },
+    "notes": {
+      "fr": "Première édition : Fable 5.1, Opus 5.5, Sonnet 5.5 et Haiku 5.5.",
+      "en": "First edition: Fable 5.1, Opus 5.5, Sonnet 5.5 and Haiku 5.5."
+    },
+    "pages": {
+      "fr": {
+        "eng": "fr/2026-11-01/ingenierie.html",
+        "mgmt": "fr/2026-11-01/direction.html"
+      },
+      "en": {
+        "eng": "en/2026-11-01/engineering.html",
+        "mgmt": "en/2026-11-01/management.html"
+      }
+    }
+  }
+]

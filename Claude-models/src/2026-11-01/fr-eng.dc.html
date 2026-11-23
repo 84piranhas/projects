@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Claude : modèles et effort, version ingénierie</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#FFFFFF}
+a{color:#1F5FAD}a:hover{color:#123E73}
+.tag{display:inline-block;font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:600;letter-spacing:0.06em;padding:3px 8px;border-radius:3px;vertical-align:middle}
+.t-off{background:#1A1F2B;color:#FFFFFF}
+.t-tie{background:#FFFFFF;color:#1F5FAD;border:1.5px solid #1F5FAD;padding:2px 7px}
+.t-non{background:#FFFFFF;color:#5A6170;border:1.5px dashed #5A6170;padding:2px 7px}
+.sec{font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;letter-spacing:0.12em;color:#5A6170;margin:0}
+.h2{font-size:32px;font-weight:600;margin:0;color:#1A1F2B;letter-spacing:-0.01em}
+.mono{font-family:'IBM Plex Mono',monospace}
+.cell{border-radius:6px;padding:14px 14px 16px;display:flex;flex-direction:column;gap:8px;min-height:132px;box-sizing:border-box}
+.score{font-family:'IBM Plex Mono',monospace;font-size:34px;font-weight:600;line-height:1;color:#1A1F2B}
+.ctext{font-size:14px;line-height:1.35;color:#2A303C}
+.def{border:2.5px solid #1A1F2B}
+.badge{align-self:flex-start;font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;letter-spacing:0.08em;background:#1A1F2B;color:#FFFFFF;padding:2px 6px;border-radius:3px}
+.track{position:relative;height:30px;background:#F1F2F5;border-radius:4px}
+.rng{position:absolute;top:9px;height:12px;background:#1F5FAD;border-radius:6px}
+.tick{position:absolute;top:6px;width:2px;height:18px;background:#FFFFFF}
+.axl{position:absolute;top:0;font-family:'IBM Plex Mono',monospace;font-size:12px;color:#5A6170;transform:translateX(-50%)}
+.gl{position:absolute;top:0;bottom:0;width:1px;background:#D5D8DF}
+.rowlab{width:150px;flex:none;font-size:16px;font-weight:600;color:#1A1F2B}
+.vals{width:190px;flex:none;font-family:'IBM Plex Mono',monospace;font-size:14px;color:#2A303C;text-align:right}
+.hbar{height:16px;border-radius:3px}
+.small{font-size:13px;line-height:1.45;color:#4A5160}
+.card{border:1px solid #D5D8DF;border-radius:8px;padding:24px;display:flex;flex-direction:column;gap:14px;box-sizing:border-box}
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:15px;border-top:1px solid #ECEEF2;padding-top:9px}
+.kv span:first-child{color:#5A6170}
+.kv span:last-child{font-weight:500;color:#1A1F2B;text-align:right}
+</style>
+</helmet>
+<div style="width: 1600px; min-height: 4000px; box-sizing: border-box; padding: 72px 80px 64px; display: flex; flex-direction: column; gap: 60px; font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #1A1F2B; background: #FFFFFF">
+
+<header style="display: flex; flex-direction: column; gap: 22px; border-bottom: 3px solid #1A1F2B; padding-bottom: 36px">
+<p class="sec">INFOGRAPHIE · VERSION INGÉNIERIE · ÉTAT AU 1ᵉʳ NOVEMBRE 2026</p>
+<h1 style="margin: 0; font-size: 64px; line-height: 1.05; font-weight: 700; letter-spacing: -0.02em">Claude : quel modèle, quel effort,<br>pour quelle tâche ?</h1>
+<p style="margin: 0; font-size: 20px; line-height: 1.5; color: #2A303C; max-width: 1180px">Les quatre modèles publics de l'API (Fable 5.1, Opus 5.5, Sonnet 5.5, Haiku 5.5) croisés avec les cinq niveaux du paramètre <span class="mono">effort</span>. Chaque donnée porte son niveau de fiabilité ; aucune n'est extrapolée.</p>
+<div style="display: flex; gap: 32px; flex-wrap: wrap; align-items: center; font-size: 15px; color: #2A303C">
+<span><span class="tag t-off">OFFICIEL</span>  documentation Anthropic (platform.claude.com)</span>
+<span><span class="tag t-tie">TIERS</span>  mesures indépendantes Artificial Analysis (AA)</span>
+<span><span class="tag t-non">NON MESURÉ</span>  aucune donnée publiée fiable</span>
+</div>
+</header>
+
+<section style="display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; align-items: baseline; gap: 16px"><p class="sec">01</p><h2 class="h2">La gamme</h2><span class="tag t-off">OFFICIEL</span></div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px">
+<div class="card">
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 26px; font-weight: 700">Fable 5.1</span><span class="mono" style="font-size: 13px; color: #5A6170">claude-fable-5-1</span></div>
+<p style="margin: 0; font-size: 16px; line-height: 1.45; min-height: 70px">Raisonnement exigeant et travail agentique de long horizon ; quand Opus 5.5 à effort élevé reste insuffisant.</p>
+<div class="kv"><span>Entrée / sortie</span><span class="mono">10 $ / 50 $</span></div>
+<div class="kv"><span>Lecture cache</span><span class="mono">0,25 $</span></div>
+<div class="kv"><span>Latence relative</span><span>La plus lente</span></div>
+<div class="kv"><span>Effort par défaut</span><span class="mono">high</span></div>
+<div class="kv"><span>Réflexion</span><span>Adaptative, toujours active</span></div>
+</div>
+<div class="card" style="border: 2px solid #1F5FAD">
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 26px; font-weight: 700">Opus 5.5</span><span class="mono" style="font-size: 13px; color: #5A6170">claude-opus-5-5</span></div>
+<p style="margin: 0; font-size: 16px; line-height: 1.45; min-height: 70px">Codage agentique long et travail intellectuel. <strong>Point de départ recommandé par Anthropic</strong> pour la plupart des charges.</p>
+<div class="kv"><span>Entrée / sortie</span><span class="mono">4 $ / 20 $</span></div>
+<div class="kv"><span>Lecture cache</span><span class="mono">0,20 $</span></div>
+<div class="kv"><span>Latence relative</span><span>Modérée</span></div>
+<div class="kv"><span>Effort par défaut</span><span class="mono">medium</span></div>
+<div class="kv"><span>Réflexion</span><span>Adaptative, toujours active</span></div>
+</div>
+<div class="card">
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 26px; font-weight: 700">Sonnet 5.5</span><span class="mono" style="font-size: 13px; color: #5A6170">claude-sonnet-5-5</span></div>
+<p style="margin: 0; font-size: 16px; line-height: 1.45; min-height: 70px">Meilleur compromis vitesse / intelligence.</p>
+<div class="kv"><span>Entrée / sortie</span><span class="mono">2 $ / 10 $</span></div>
+<div class="kv"><span>Lecture cache</span><span class="mono">0,10 $</span></div>
+<div class="kv"><span>Latence relative</span><span>Rapide</span></div>
+<div class="kv"><span>Effort par défaut</span><span class="mono">high</span></div>
+<div class="kv"><span>Réflexion</span><span>Adaptative ; réflexion initiale désactivable</span></div>
+</div>
+<div class="card">
+<div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 26px; font-weight: 700">Haiku 5.5</span><span class="mono" style="font-size: 13px; color: #5A6170">claude-haiku-5-5</span></div>
+<p style="margin: 0; font-size: 16px; line-height: 1.45; min-height: 70px">Gros volumes sensibles à la latence : classification, extraction, routage.</p>
+<div class="kv"><span>Entrée / sortie</span><span class="mono">dès 0,10 $ / 0,50 $</span></div>
+<div class="kv"><span>Lecture cache</span><span class="mono">0,01 $</span></div>
+<div class="kv"><span>Latence relative</span><span>La plus rapide</span></div>
+<div class="kv"><span>Effort par défaut</span><span class="mono">medium</span></div>
+<div class="kv"><span>Réflexion</span><span>Adaptative ; désactivable jusqu'à high</span></div>
+</div>
+</div>
+<p class="small" style="margin: 0">Prix par million de tokens (MTok). Communs aux quatre : contexte 1M tokens, sortie max 128K, connaissances fiables jusqu'à juin 2026, Batch API −50 %. Haiku 5.5 : <span class="tag t-tie">TIERS</span> AA indique une tarification par paliers, 0,50 $ / 2,50 $ au-delà de 100K tokens de prompt. Hors périmètre : Mythos 5.1, en disponibilité restreinte.</p>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; align-items: baseline; gap: 16px"><p class="sec">02</p><h2 class="h2">Matrice modèle × effort</h2></div>
+<p style="margin: 0; font-size: 16px; line-height: 1.5; color: #2A303C; max-width: 1300px"><strong>Chiffre</strong> <span class="tag t-tie">TIERS</span> : indice Artificial Analysis v5 (9 évaluations, publié le 27/10/2026 ; teinte proportionnelle). <strong>Texte</strong> <span class="tag t-off">OFFICIEL</span> : consigne d'Anthropic pour ce modèle à ce niveau. Cadre noir : effort par défaut de l'API.</p>
+<div style="display: grid; grid-template-columns: 170px repeat(5, minmax(0, 1fr)); gap: 10px">
+<div></div>
+<div class="mono" style="font-size: 18px; font-weight: 600; padding: 4px 4px 8px">low</div>
+<div class="mono" style="font-size: 18px; font-weight: 600; padding: 4px 4px 8px">medium</div>
+<div class="mono" style="font-size: 18px; font-weight: 600; padding: 4px 4px 8px">high</div>
+<div class="mono" style="font-size: 18px; font-weight: 600; padding: 4px 4px 8px">xhigh</div>
+<div class="mono" style="font-size: 18px; font-weight: 600; padding: 4px 4px 8px">max</div>
+
+<div style="font-size: 20px; font-weight: 700; padding-top: 14px">Fable 5.1</div>
+<div class="cell" style="background: rgba(31,95,173,0.226)"><span class="score">38</span><span class="ctext">Travail de routine, une fois la qualité validée par vos évals</span></div>
+<div class="cell" style="background: rgba(31,95,173,0.269)"><span class="score">43</span><span class="ctext">Routine ou sensible à la latence, après évals</span></div>
+<div class="cell def" style="background: rgba(31,95,173,0.304)"><span class="badge">DÉFAUT</span><span class="score">47</span><span class="ctext">Point de départ</span></div>
+<div class="cell" style="background: rgba(31,95,173,0.330)"><span class="score">50</span><span class="ctext">Agentique et code les plus exigeants ; max_tokens large</span></div>
+<div class="cell" style="background: rgba(31,95,173,0.322)"><span class="score">49</span><span class="ctext">Idem ; ici pas de gain mesuré sur xhigh</span></div>
+
+<div style="font-size: 20px; font-weight: 700; padding-top: 14px">Opus 5.5</div>
+<div class="cell" style="background: rgba(31,95,173,0.199)"><span class="score">35</span><span class="ctext">Hors défaut : à valider par balayage d'effort sur vos évals</span></div>
+<div class="cell def" style="background: rgba(31,95,173,0.313)"><span class="badge">DÉFAUT</span><span class="score">48</span><span class="ctext">Défaut API (un cran sous Opus 5)</span></div>
+<div class="cell" style="background: rgba(31,95,173,0.348)"><span class="score">52</span><span class="ctext">Hors défaut : balayage d'effort recommandé</span></div>
+<div class="cell" style="background: rgba(31,95,173,0.391)"><span class="score">57</span><span class="ctext">Idem ; max_tokens large (réflexion incluse)</span></div>
+<div class="cell" style="background: rgba(31,95,173,0.400)"><span class="score">58</span><span class="ctext">Idem ; meilleur score AA de la gamme</span></div>
+
+<div style="font-size: 20px; font-weight: 700; padding-top: 14px">Sonnet 5.5</div>
+<div class="cell" style="background: rgba(31,95,173,0.112)"><span class="score">25</span><span class="ctext">Chat et travail sensible à la latence</span></div>
+<div class="cell" style="background: rgba(31,95,173,0.156)"><span class="score">30</span><span class="ctext">Chat ; agentique et outils sur tâches bien spécifiées</span></div>
+<div class="cell def" style="background: rgba(31,95,173,0.252)"><span class="badge">DÉFAUT</span><span class="score">41</span><span class="ctext">Point de départ hors agentique ; tâches agentiques longues ou difficiles</span></div>
+<div class="cell" style="background: rgba(31,95,173,0.330)"><span class="score">50</span><span class="ctext">Seulement si vos évals montrent un gain</span></div>
+<div class="cell" style="background: rgba(31,95,173,0.365)"><span class="score">54</span><span class="ctext">Seulement si vos évals montrent un gain</span></div>
+
+<div style="font-size: 20px; font-weight: 700; padding-top: 14px">Haiku 5.5</div>
+<div class="cell" style="background: rgba(31,95,173,0.060)"><span class="score">19</span><span class="ctext">Chat, tâches d'outil courtes, gros volumes simples. Risque : recherche sautée, arrêt précoce</span></div>
+<div class="cell def" style="background: rgba(31,95,173,0.112)"><span class="badge">DÉFAUT</span><span class="score">25</span><span class="ctext">Point de départ, y compris code agentique</span></div>
+<div class="cell" style="background: rgba(31,95,173,0.156)"><span class="score">30</span><span class="ctext">Travail intellectuel, agents plus longs, consignes strictes</span></div>
+<div class="cell" style="background: rgba(31,95,173,0.191)"><span class="score">34</span><span class="ctext">Si gain prouvé ; comparer avec Sonnet 5.5</span></div>
+<div class="cell" style="background: rgba(31,95,173,0.208)"><span class="score">36</span><span class="ctext">Si gain prouvé ; comparer avec Sonnet 5.5</span></div>
+</div>
+<div style="display: flex; gap: 16px; align-items: flex-start; background: #FBF1E8; border-radius: 6px; padding: 18px 22px">
+<span class="mono" style="font-weight: 600; color: #9A4312; font-size: 15px; flex: none">ATTENTION</span>
+<p style="margin: 0; font-size: 16px; line-height: 1.5; color: #2A303C">Un même niveau ne signifie pas la même chose d'un modèle à l'autre : Sonnet 5.5 en <span class="mono">high</span> (41) reste sous Opus 5.5 en <span class="mono">medium</span> (48), et Anthropic indique que les niveaux de Sonnet 5.5 ont été recalibrés par rapport à Sonnet 5. Ne jamais reporter un réglage d'effort d'un modèle sur un autre sans nouveau balayage sur vos évals.</p>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; align-items: baseline; gap: 16px"><p class="sec">03</p><h2 class="h2">Ce que fait chaque niveau</h2><span class="tag t-off">OFFICIEL</span></div>
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; border: 1px solid #D5D8DF; border-radius: 8px; overflow: hidden">
+<div style="padding: 22px; display: flex; flex-direction: column; gap: 10px; border-right: 1px solid #D5D8DF"><span class="mono" style="font-size: 22px; font-weight: 600">low</span><span style="font-size: 15px; line-height: 1.45">Le plus efficace : fortes économies de tokens, capacité réduite.</span><span class="small"><strong>Tâches :</strong> simples, rapides, au coût minimal ; sous-agents.</span></div>
+<div style="padding: 22px; display: flex; flex-direction: column; gap: 10px; border-right: 1px solid #D5D8DF"><span class="mono" style="font-size: 22px; font-weight: 600">medium</span><span style="font-size: 15px; line-height: 1.45">Équilibre, économies modérées.</span><span class="small"><strong>Tâches :</strong> agentiques demandant un compromis vitesse / coût / performance.</span></div>
+<div style="padding: 22px; display: flex; flex-direction: column; gap: 10px; border-right: 1px solid #D5D8DF"><span class="mono" style="font-size: 22px; font-weight: 600">high</span><span style="font-size: 15px; line-height: 1.45">Autant de tokens que la tâche en demande.</span><span class="small"><strong>Tâches :</strong> raisonnement complexe, code difficile, agentique.</span></div>
+<div style="padding: 22px; display: flex; flex-direction: column; gap: 10px; border-right: 1px solid #D5D8DF"><span class="mono" style="font-size: 22px; font-weight: 600">xhigh</span><span style="font-size: 15px; line-height: 1.45">Capacité étendue pour le travail de long horizon.</span><span class="small"><strong>Tâches :</strong> agentique et code de plus de 30 minutes, budgets de tokens en millions.</span></div>
+<div style="padding: 22px; display: flex; flex-direction: column; gap: 10px"><span class="mono" style="font-size: 22px; font-weight: 600">max</span><span style="font-size: 15px; line-height: 1.45">Aucune contrainte de dépense.</span><span class="small"><strong>Tâches :</strong> raisonnement le plus profond. Sur Opus 4.7, Anthropic note un gain souvent faible pour un coût élevé et un risque de surréflexion.</span></div>
+</div>
+<p class="small" style="margin: 0">L'effort agit sur tous les tokens : texte, appels d'outils et réflexion. Plus bas, Claude fait moins d'appels d'outils, plus concis, et pense moins (mais pense encore sur un problème difficile). C'est un signal comportemental, pas un budget strict.</p>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; align-items: baseline; gap: 16px"><p class="sec">04</p><h2 class="h2">Mesures indépendantes</h2><span class="tag t-tie">TIERS</span></div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px">
+
+<div class="card" style="gap: 18px">
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 22px; font-weight: 600">Réussite</span><span class="small">Indice AA v5, de low à max (traits blancs = niveaux intermédiaires)</span></div>
+<div style="display: flex; align-items: center; gap: 14px"><span class="rowlab"></span><div style="position: relative; flex: 1; height: 18px"><span class="axl" style="left: 0%">0</span><span class="axl" style="left: 33.33%">20</span><span class="axl" style="left: 66.67%">40</span><span class="axl" style="left: 100%">60</span></div><span class="vals"></span></div>
+<div style="display: flex; align-items: center; gap: 14px"><span class="rowlab">Opus 5.5</span><div class="track" style="flex: 1"><div class="rng" style="left: 58.33%; width: 38.34%"></div><div class="tick" style="left: 80%"></div><div class="tick" style="left: 86.67%"></div><div class="tick" style="left: 95%"></div></div><span class="vals">35 → 58</span></div>
+<div style="display: flex; align-items: center; gap: 14px"><span class="rowlab">Sonnet 5.5</span><div class="track" style="flex: 1"><div class="rng" style="left: 41.67%; width: 48.33%"></div><div class="tick" style="left: 50%"></div><div class="tick" style="left: 68.33%"></div><div class="tick" style="left: 83.33%"></div></div><span class="vals">25 → 54</span></div>
+<div style="display: flex; align-items: center; gap: 14px"><span class="rowlab">Fable 5.1</span><div class="track" style="flex: 1"><div class="rng" style="left: 63.33%; width: 20%"></div><div class="tick" style="left: 71.67%"></div><div class="tick" style="left: 78.33%"></div><div class="tick" style="left: 81.67%"></div></div><span class="vals">38 → 50 (xhigh)</span></div>
+<div style="display: flex; align-items: center; gap: 14px"><span class="rowlab">Haiku 5.5</span><div class="track" style="flex: 1"><div class="rng" style="left: 31.67%; width: 28.33%"></div><div class="tick" style="left: 41.67%"></div><div class="tick" style="left: 50%"></div><div class="tick" style="left: 56.67%"></div></div><span class="vals">19 → 36</span></div>
+<p class="small" style="margin: 0">Anthropic publie ses propres benchmarks (ex. Terminal-Bench 4.0 : Opus 5.5 66,4 %, Fable 5.1 55,8 %) mais indique que les écarts y sont devenus un guide moins fiable des différences réelles.</p>
+</div>
+
+<div class="card" style="gap: 18px">
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 22px; font-weight: 600">Coût par tâche</span><span class="small">Coût moyen AA par tâche de l'indice, low → max, échelle logarithmique</span></div>
+<div style="display: flex; align-items: center; gap: 14px"><span class="rowlab"></span><div style="position: relative; flex: 1; height: 18px"><span class="axl" style="left: 0%">0,01 $</span><span class="axl" style="left: 30.3%">0,10 $</span><span class="axl" style="left: 60.6%">1 $</span><span class="axl" style="left: 90.9%">10 $</span></div><span class="vals"></span></div>
+<div style="display: flex; align-items: center; gap: 14px"><span class="rowlab">Opus 5.5</span><div class="track" style="flex: 1"><div class="rng" style="left: 60.32%; width: 30.61%"></div></div><span class="vals">0,98 → 10,04 $</span></div>
+<div style="display: flex; align-items: center; gap: 14px"><span class="rowlab">Sonnet 5.5</span><div class="track" style="flex: 1"><div class="rng" style="left: 51.73%; width: 39.18%"></div></div><span class="vals">0,51 → 10,02 $</span></div>
+<div style="display: flex; align-items: center; gap: 14px"><span class="rowlab">Fable 5.1</span><div class="track" style="flex: 1"><div class="rng" style="left: 80.29%; width: 13.08%"></div></div><span class="vals">4,47 → 10,85–13,04 $</span></div>
+<div style="display: flex; align-items: center; gap: 14px"><span class="rowlab">Haiku 5.5</span><div class="track" style="flex: 1"><div class="rng" style="left: 18.24%; width: 30.62%"></div></div><span class="vals">0,04 → 0,41 $*</span></div>
+<p class="small" style="margin: 0">Opus 5.5 : ×10 de coût entre low et max pour +23 points. Fable 5.1 max : 10,85 $ sur la page modèle AA, 13,04 $ dans l'article v5 (écart non expliqué). *Haiku : chiffres provisoires, sans le palier au-delà de 100K tokens.</p>
+</div>
+
+<div class="card" style="gap: 18px">
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 22px; font-weight: 600">Hallucination</span><span class="small">AA-Omniscience, questions de connaissance sans outils, effort max</span></div>
+<div style="display: flex; gap: 22px; font-size: 13px; color: #2A303C"><span><span style="display: inline-block; width: 12px; height: 12px; background: #1F5FAD; border-radius: 2px; vertical-align: -1px"></span>  Exactitude (plus haut = mieux)</span><span><span style="display: inline-block; width: 12px; height: 12px; background: #E08A3C; border-radius: 2px; vertical-align: -1px"></span>  Taux d'hallucination (plus bas = mieux)</span></div>
+<div style="display: flex; align-items: center; gap: 14px"><span class="rowlab">Fable 5.1</span><div style="flex: 1; display: flex; flex-direction: column; gap: 4px"><div class="hbar" style="width: 67.2%; background: #1F5FAD"></div><div class="hbar" style="width: 72.6%; background: #E08A3C"></div></div><span class="vals">67,2 % · 72,6 %</span></div>
+<div style="display: flex; align-items: center; gap: 14px"><span class="rowlab">Opus 5.5</span><div style="flex: 1; display: flex; flex-direction: column; gap: 4px"><div class="hbar" style="width: 66.2%; background: #1F5FAD"></div><div class="hbar" style="width: 58.6%; background: #E08A3C"></div></div><span class="vals">66,2 % · 58,6 %</span></div>
+<div style="display: flex; align-items: center; gap: 14px"><span class="rowlab">Sonnet 5.5</span><div style="flex: 1; display: flex; flex-direction: column; gap: 4px"><div class="hbar" style="width: 53.9%; background: #1F5FAD"></div><div class="hbar" style="width: 47%; background: #E08A3C"></div></div><span class="vals">53,9 % · 47,0 %</span></div>
+<div style="display: flex; align-items: center; gap: 14px"><span class="rowlab">Haiku 5.5</span><div style="flex: 1; display: flex; flex-direction: column; gap: 4px"><div class="hbar" style="width: 36%; background: #1F5FAD"></div><div class="hbar" style="width: 40%; background: #E08A3C"></div></div><span class="vals">36 % · 40 %</span></div>
+<p class="small" style="margin: 0"><strong>Lecture :</strong> le taux d'hallucination est la part de réponses fausses parmi les réponses non correctes, c'est-à-dire la fréquence à laquelle le modèle invente au lieu de s'abstenir quand il ne sait pas. Ce n'est pas la part de réponses fausses au total. Données v1 (relevé 04/10/2026 ; Haiku : article AA du 07/10) ; la v1.1 publiée le 27/10 ne donne pas ces taux en clair. Effet de l'effort sur ce taux : <span class="tag t-non">NON MESURÉ</span></p>
+</div>
+
+<div class="card" style="gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 22px; font-weight: 600">Temps</span><span class="small">Mesures AA sur l'API Anthropic</span></div>
+<div style="display: grid; grid-template-columns: 150px minmax(0, 1fr) minmax(0, 1fr); gap: 0; font-size: 15px">
+<div style="padding: 10px 0; color: #5A6170; border-bottom: 1px solid #D5D8DF"></div>
+<div style="padding: 10px 0; color: #5A6170; border-bottom: 1px solid #D5D8DF">1ᵉʳ token de réponse, à low</div>
+<div style="padding: 10px 0; color: #5A6170; border-bottom: 1px solid #D5D8DF">Vitesse de sortie, low → max</div>
+<div style="padding: 11px 0; font-weight: 600; border-bottom: 1px solid #ECEEF2">Sonnet 5.5</div><div class="mono" style="padding: 11px 0; border-bottom: 1px solid #ECEEF2">1,30 s</div><div class="mono" style="padding: 11px 0; border-bottom: 1px solid #ECEEF2">105 → 139 tok/s</div>
+<div style="padding: 11px 0; font-weight: 600; border-bottom: 1px solid #ECEEF2">Fable 5.1</div><div class="mono" style="padding: 11px 0; border-bottom: 1px solid #ECEEF2">2,27 s</div><div class="mono" style="padding: 11px 0; border-bottom: 1px solid #ECEEF2">55 → 69 tok/s</div>
+<div style="padding: 11px 0; font-weight: 600; border-bottom: 1px solid #ECEEF2">Opus 5.5</div><div class="mono" style="padding: 11px 0; border-bottom: 1px solid #ECEEF2">6,16 s</div><div class="mono" style="padding: 11px 0; border-bottom: 1px solid #ECEEF2">78 → 97 tok/s</div>
+<div style="padding: 11px 0; font-weight: 600">Haiku 5.5</div><div class="mono" style="padding: 11px 0">7,89 s</div><div class="mono" style="padding: 11px 0">158 → 235 tok/s</div>
+</div>
+<p class="small" style="margin: 0">Le temps au premier token inclut la réflexion : il explose aux efforts élevés (AA affiche ~730 s pour Opus 5.5 à max). L'ordre ci-dessus contredit en partie la latence relative officielle (Haiku la plus rapide) : mesure ponctuelle, à vérifier sur vos charges. Temps de résolution d'une tâche complète : <span class="tag t-non">NON MESURÉ</span> de façon comparable.</p>
+</div>
+
+</div>
+</section>
+
+<section style="display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; align-items: baseline; gap: 16px"><p class="sec">05</p><h2 class="h2">Ce qu'il faut retenir</h2></div>
+<ol style="margin: 0; padding-left: 26px; display: flex; flex-direction: column; gap: 12px; font-size: 17px; line-height: 1.5">
+<li><strong>L'effort pèse autant que le modèle.</strong> Opus 5.5 va de 35 à 58 sur l'indice AA, pour un coût par tâche multiplié par 10.</li>
+<li><strong>Haiku 5.5 en max (36) ≈ Opus 5.5 en low (35)</strong>, à environ 0,41 $ contre 0,98 $ par tâche (coût Haiku provisoire).</li>
+<li><strong>Fable 5.1 n'est pas « au-dessus » partout.</strong> Sur l'indice AA il plafonne à 50 en xhigh, sous Opus 5.5 ; Anthropic le réserve aux cas où Opus 5.5 à effort élevé échoue sur vos évals.</li>
+<li><strong>Plus de connaissances ≠ moins d'invention.</strong> Fable 5.1 a la meilleure exactitude et le taux d'hallucination le plus élevé ; Haiku 5.5 sait moins mais s'abstient davantage.</li>
+<li><strong>Le défaut n'est pas uniforme</strong> : medium sur Opus 5.5 et Haiku 5.5, high sur Fable 5.1 et Sonnet 5.5. Fixer l'effort explicitement dans chaque appel.</li>
+</ol>
+</div>
+<div style="display: flex; flex-direction: column; gap: 14px; background: #F1F2F5; border-radius: 8px; padding: 26px">
+<div style="display: flex; align-items: center; gap: 12px"><span style="font-size: 20px; font-weight: 600">Leviers d'ingénierie</span><span class="tag t-off">OFFICIEL</span></div>
+<p style="margin: 0; font-size: 15px; line-height: 1.5"><strong>Effort par message</strong> (bêta) : changer de niveau en cours de conversation sans casser le cache, sur les quatre modèles (Haiku : API Claude et Google Cloud géré par Google).</p>
+<p style="margin: 0; font-size: 15px; line-height: 1.5"><strong>max_tokens</strong> : à high et au-delà, le prévoir large ; c'est une limite dure qui inclut la réflexion.</p>
+<p style="margin: 0; font-size: 15px; line-height: 1.5"><strong>Cache et batch</strong> : lecture de cache à 2,5–10 % du prix d'entrée selon le modèle, batch à −50 %.</p>
+<p style="margin: 0; font-size: 15px; line-height: 1.5"><strong>Effort constant</strong> sinon : changer l'effort global entre requêtes invalide le cache.</p>
+</div>
+</section>
+
+<footer style="border-top: 1px solid #D5D8DF; padding-top: 26px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<p class="sec">SOURCES</p>
+<p class="small" style="margin: 0"><span class="tag t-off">OFFICIEL</span> Anthropic, Models overview et Effort, platform.claude.com/docs, consultés le 01/11/2026.</p>
+<p class="small" style="margin: 0"><span class="tag t-tie">TIERS</span> Artificial Analysis : pages des versions Fable 5.1, Opus 5.5, Sonnet 5.5, Haiku 5.5 ; article « Intelligence Index v5 » (27/10/2026) ; article Haiku 5.5 (07/10/2026) ; AA-Omniscience v1.1. Taux d'hallucination de Fable 5.1, Opus 5.5 et Sonnet 5.5 : relevés AA du 04/10/2026 repris par suprmind.ai (non lisibles en texte sur le site AA).</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<p class="sec">LIMITES</p>
+<p class="small" style="margin: 0">Les mesures AA reflètent un banc d'essai précis (harness Stirrup, tâches majoritairement agentiques) et des versions « avec modèle de repli » pour Fable, Opus et Sonnet. Elles bougent au fil des re-mesures. Elles ne remplacent pas un balayage d'effort sur vos propres évaluations, recommandé par Anthropic à chaque changement de modèle.</p>
+</div>
+</footer>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1600,"height":4000}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

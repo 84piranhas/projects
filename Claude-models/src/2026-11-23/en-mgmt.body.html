@@ -1,0 +1,93 @@
+<div style="width: 1600px; min-height: 1700px; box-sizing: border-box; padding: 72px 80px 56px; display: flex; flex-direction: column; gap: 52px; font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #1A1F2B; background: #FFFFFF">
+
+<header style="display: flex; flex-direction: column; gap: 18px; border-bottom: 3px solid #1A1F2B; padding-bottom: 32px">
+<p class="sec">SUMMARY · MANAGEMENT EDITION · AS OF NOVEMBER 23, 2026</p>
+<h1 style="margin: 0; font-size: 60px; line-height: 1.05; font-weight: 700; letter-spacing: -0.02em">Choosing a Claude model, and its effort level</h1>
+<p style="margin: 0; font-size: 20px; line-height: 1.5; color: #2A303C; max-width: 1200px">Four models, five effort levels (from <span class="mono">low</span> to <span class="mono">max</span>) that set how much the model thinks, and therefore quality, turnaround time and cost. <span class="tag t-off">OFFICIAL</span> Anthropic · <span class="tag t-tie">THIRD PARTY</span> Artificial Analysis, independent measurements.</p>
+</header>
+
+<section style="display: flex; flex-direction: column; gap: 16px; background: #EEF3FA; border-radius: 8px; padding: 24px 28px">
+<p class="sec" style="color: #1F5FAD">WHAT CHANGED SINCE NOVEMBER 1</p>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px">
+<div class="chg"><span style="font-size: 17px; font-weight: 600">Fable 5.2 replaces Fable 5.1</span><span class="small">Released November 9: 20% cheaper, faster, and now top of the AA Index (65). <span class="tag t-off">OFFICIAL</span> <span class="tag t-tie">THIRD PARTY</span></span></div>
+<div class="chg"><span style="font-size: 17px; font-weight: 600">The top tier becomes competitive</span><span class="small">Fable 5.2 at high effort does better than Opus 5.5 at maximum (62 vs 59), for a comparable cost per task ($9 vs $10). <span class="tag t-tie">THIRD PARTY</span></span></div>
+<div class="chg"><span style="font-size: 17px; font-weight: 600">Opus, Sonnet, Haiku unchanged</span><span class="small">Same prices, same default settings. Opus 5.5 remains Anthropic's recommended starting point. <span class="tag t-off">OFFICIAL</span></span></div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 20px">
+<p class="sec">WHICH MODEL FOR WHAT</p>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px">
+<div class="mcard" style="border: 2px solid #1F5FAD">
+<span class="role">THE DEFAULT</span>
+<span style="font-size: 30px; font-weight: 700">Opus 5.5</span>
+<p style="margin: 0; font-size: 16px; line-height: 1.45; min-height: 96px">Recommended by Anthropic for most uses: software agents, long knowledge work.</p>
+<div class="kv"><span>Output price / MTok</span><span>$20</span></div>
+<div class="kv"><span>AA score (low → max)</span><span>35 → 59</span></div>
+<div class="kv"><span>AA cost per task</span><span>$1 → $10</span></div>
+</div>
+<div class="mcard">
+<span class="role">THE TRADE-OFF</span>
+<span style="font-size: 30px; font-weight: 700">Sonnet 5.5</span>
+<p style="margin: 0; font-size: 16px; line-height: 1.45; min-height: 96px">Best speed / intelligence ratio, at half Opus 5.5's price per token.</p>
+<div class="kv"><span>Output price / MTok</span><span>$10</span></div>
+<div class="kv"><span>AA score (low → max)</span><span>26 → 55</span></div>
+<div class="kv"><span>AA cost per task</span><span>$0.5 → $10</span></div>
+</div>
+<div class="mcard">
+<span class="role">THE VOLUME</span>
+<span style="font-size: 30px; font-weight: 700">Haiku 5.5</span>
+<p style="margin: 0; font-size: 16px; line-height: 1.45; min-height: 96px">Classification, extraction, routing: high volumes, low latency.</p>
+<div class="kv"><span>Output price / MTok</span><span>from $0.50</span></div>
+<div class="kv"><span>AA score (low → max)</span><span>19 → 36</span></div>
+<div class="kv"><span>AA cost per task</span><span>$0.04 → $0.41</span></div>
+</div>
+<div class="mcard">
+<span class="role">THE FALLBACK <span class="tag t-new">NEW</span></span>
+<span style="font-size: 30px; font-weight: 700">Fable 5.2</span>
+<p style="margin: 0; font-size: 16px; line-height: 1.45; min-height: 96px">Very demanding reasoning, agents running for hours, when Opus 5.5 is not enough. Requires 30-day data retention.</p>
+<div class="kv"><span>Output price / MTok</span><span>$40</span></div>
+<div class="kv"><span>AA score (low → max)</span><span>54 → 65</span></div>
+<div class="kv"><span>AA cost per task</span><span>$9 → $27*</span></div>
+</div>
+</div>
+<p class="small" style="margin: 0">AA score: Artificial Analysis Intelligence Index v5.0.1 (read on Nov 23, 2026), 9 mostly agentic evaluations, 0–100 scale. Cost per task: average cost measured by AA on these evaluations. *Fable 5.2: from high to max; costs at low and medium are not published.</p>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; align-items: center; gap: 14px"><p class="sec">DECISION RULE</p><span class="tag t-off">OFFICIAL</span></div>
+<div style="display: flex; gap: 16px; align-items: stretch">
+<div class="step"><span class="stepn">1</span><span style="font-size: 18px; font-weight: 600">Start on Opus 5.5</span><span class="small">Default effort: medium.</span></div>
+<div class="step"><span class="stepn">2</span><span style="font-size: 18px; font-weight: 600">Step down if quality holds</span><span class="small">Lower effort, or Sonnet 5.5 / Haiku 5.5, validated on internal evaluations.</span></div>
+<div class="step"><span class="stepn">3</span><span style="font-size: 18px; font-weight: 600">Otherwise raise effort</span><span class="small">high, then xhigh for long tasks (over 30 min).</span></div>
+<div class="step"><span class="stepn">4</span><span style="font-size: 18px; font-weight: 600">Fable 5.2 last</span><span class="small">If Opus 5.5 at high effort still falls short, and if 30-day retention is acceptable for the data processed.</span></div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 20px">
+<p class="sec">THREE MESSAGES</p>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px">
+<div class="msg">
+<span class="big">×10</span>
+<span style="font-size: 20px; font-weight: 600; line-height: 1.3">Effort is as strong a cost lever as the choice of model.</span>
+<span style="font-size: 15px; line-height: 1.5; color: #2A303C">Opus 5.5 gains 24 points between low and max for a cost per task multiplied by 10. Haiku 5.5 at max roughly matches Opus 5.5 at low. <span class="tag t-tie">THIRD PARTY</span></span>
+</div>
+<div class="msg">
+<span class="big">34–57%</span>
+<span style="font-size: 20px; font-weight: 600; line-height: 1.3">No model always admits it does not know.</span>
+<span style="font-size: 15px; line-height: 1.5; color: #2A303C">Without tools, faced with a question it cannot answer, the model makes up an answer rather than abstaining in 34% of cases (Haiku 5.5), 50% (Opus 5.5) and about 57% (Fable 5.2, estimate). Ground answers in sources and check anything consequential. <span class="tag t-tie">THIRD PARTY</span></span>
+</div>
+<div class="msg">
+<span class="big">Evals</span>
+<span style="font-size: 20px; font-weight: 600; line-height: 1.3">Benchmarks guide; they do not decide.</span>
+<span style="font-size: 15px; line-height: 1.5; color: #2A303C">Anthropic itself considers benchmark margins unreliable at this level, and recommends recalibrating effort on your own evaluations at every model change, including from Fable 5.1 to 5.2. <span class="tag t-off">OFFICIAL</span></span>
+</div>
+</div>
+</section>
+
+<footer style="border-top: 1px solid #D5D8DF; padding-top: 22px; display: flex; flex-direction: column; gap: 6px">
+<p class="sec">SOURCES</p>
+<p class="small" style="margin: 0">Anthropic: Models overview, Effort, Fable 5.2 model page (platform.claude.com/docs) and anthropic.com/claude/fable, read on Nov 23, 2026. Artificial Analysis: model pages and leaderboard (Nov 23, 2026), Intelligence Index v5 article (Oct 27, 2026). Hallucination rates: AA-Omniscience v1.1, reading of Nov 7 via suprmind.ai; Fable 5.2 calculated from the accuracy and net score published by AA. Details, definitions and limits: engineering edition.</p>
+</footer>
+
+</div>

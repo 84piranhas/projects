@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Claude : modèles et effort, version direction</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#FFFFFF}
+a{color:#1F5FAD}a:hover{color:#123E73}
+.tag{display:inline-block;font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:600;letter-spacing:0.06em;padding:3px 8px;border-radius:3px;vertical-align:middle}
+.t-off{background:#1A1F2B;color:#FFFFFF}
+.t-tie{background:#FFFFFF;color:#1F5FAD;border:1.5px solid #1F5FAD;padding:2px 7px}
+.t-new{background:#1F5FAD;color:#FFFFFF}
+.sec{font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;letter-spacing:0.12em;color:#5A6170;margin:0}
+.mono{font-family:'IBM Plex Mono',monospace}
+.small{font-size:13px;line-height:1.45;color:#4A5160}
+.mcard{border:1px solid #D5D8DF;border-radius:8px;padding:26px;display:flex;flex-direction:column;gap:14px;box-sizing:border-box}
+.role{font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;letter-spacing:0.1em;color:#1F5FAD}
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:15px;border-top:1px solid #ECEEF2;padding-top:9px}
+.kv span:first-child{color:#5A6170}
+.kv span:last-child{font-weight:500;text-align:right;font-family:'IBM Plex Mono',monospace}
+.step{flex:1;background:#F1F2F5;border-radius:8px;padding:22px;display:flex;flex-direction:column;gap:8px}
+.stepn{font-family:'IBM Plex Mono',monospace;font-size:28px;font-weight:600;color:#1F5FAD;line-height:1}
+.msg{display:flex;flex-direction:column;gap:10px;padding:26px;border-top:4px solid #1A1F2B;background:#FFFFFF}
+.big{font-family:'IBM Plex Mono',monospace;font-size:44px;font-weight:600;line-height:1;color:#1A1F2B}
+.chg{display:flex;flex-direction:column;gap:6px;padding:16px 18px;background:#FFFFFF;border-radius:6px}
+</style>
+</helmet>
+<div style="width: 1600px; min-height: 1700px; box-sizing: border-box; padding: 72px 80px 56px; display: flex; flex-direction: column; gap: 52px; font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #1A1F2B; background: #FFFFFF">
+
+<header style="display: flex; flex-direction: column; gap: 18px; border-bottom: 3px solid #1A1F2B; padding-bottom: 32px">
+<p class="sec">SYNTHÈSE · VERSION DIRECTION · ÉTAT AU 23 NOVEMBRE 2026</p>
+<h1 style="margin: 0; font-size: 60px; line-height: 1.05; font-weight: 700; letter-spacing: -0.02em">Choisir un modèle Claude, et son niveau d'effort</h1>
+<p style="margin: 0; font-size: 20px; line-height: 1.5; color: #2A303C; max-width: 1200px">Quatre modèles, cinq niveaux d'effort (de <span class="mono">low</span> à <span class="mono">max</span>) qui règlent la quantité de réflexion, donc la qualité, le délai et le coût. <span class="tag t-off">OFFICIEL</span> Anthropic · <span class="tag t-tie">TIERS</span> Artificial Analysis, mesures indépendantes.</p>
+</header>
+
+<section style="display: flex; flex-direction: column; gap: 16px; background: #EEF3FA; border-radius: 8px; padding: 24px 28px">
+<p class="sec" style="color: #1F5FAD">CE QUI A CHANGÉ DEPUIS LE 1ᵉʳ NOVEMBRE</p>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px">
+<div class="chg"><span style="font-size: 17px; font-weight: 600">Fable 5.2 remplace Fable 5.1</span><span class="small">Sorti le 9 novembre : 20 % moins cher, plus rapide, désormais en tête de l'indice AA (65). <span class="tag t-off">OFFICIEL</span> <span class="tag t-tie">TIERS</span></span></div>
+<div class="chg"><span style="font-size: 17px; font-weight: 600">Le haut de gamme devient compétitif</span><span class="small">Fable 5.2 en effort high fait mieux qu'Opus 5.5 au maximum (62 contre 59), pour un coût par tâche comparable (9 $ contre 10 $). <span class="tag t-tie">TIERS</span></span></div>
+<div class="chg"><span style="font-size: 17px; font-weight: 600">Opus, Sonnet, Haiku inchangés</span><span class="small">Mêmes prix, mêmes réglages par défaut. Opus 5.5 reste le point de départ recommandé par Anthropic. <span class="tag t-off">OFFICIEL</span></span></div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 20px">
+<p class="sec">QUEL MODÈLE POUR QUOI</p>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px">
+<div class="mcard" style="border: 2px solid #1F5FAD">
+<span class="role">LE DÉFAUT</span>
+<span style="font-size: 30px; font-weight: 700">Opus 5.5</span>
+<p style="margin: 0; font-size: 16px; line-height: 1.45; min-height: 96px">Recommandé par Anthropic pour la plupart des usages : agents de développement, travail intellectuel long.</p>
+<div class="kv"><span>Prix sortie / MTok</span><span>20 $</span></div>
+<div class="kv"><span>Score AA (low → max)</span><span>35 → 59</span></div>
+<div class="kv"><span>Coût par tâche AA</span><span>1 → 10 $</span></div>
+</div>
+<div class="mcard">
+<span class="role">LE COMPROMIS</span>
+<span style="font-size: 30px; font-weight: 700">Sonnet 5.5</span>
+<p style="margin: 0; font-size: 16px; line-height: 1.45; min-height: 96px">Meilleur rapport vitesse / intelligence, à moitié prix d'Opus 5.5 par token.</p>
+<div class="kv"><span>Prix sortie / MTok</span><span>10 $</span></div>
+<div class="kv"><span>Score AA (low → max)</span><span>26 → 55</span></div>
+<div class="kv"><span>Coût par tâche AA</span><span>0,5 → 10 $</span></div>
+</div>
+<div class="mcard">
+<span class="role">LE VOLUME</span>
+<span style="font-size: 30px; font-weight: 700">Haiku 5.5</span>
+<p style="margin: 0; font-size: 16px; line-height: 1.45; min-height: 96px">Classification, extraction, routage : gros volumes, faible latence.</p>
+<div class="kv"><span>Prix sortie / MTok</span><span>dès 0,50 $</span></div>
+<div class="kv"><span>Score AA (low → max)</span><span>19 → 36</span></div>
+<div class="kv"><span>Coût par tâche AA</span><span>0,04 → 0,41 $</span></div>
+</div>
+<div class="mcard">
+<span class="role">LE RECOURS <span class="tag t-new">NOUVEAU</span></span>
+<span style="font-size: 30px; font-weight: 700">Fable 5.2</span>
+<p style="margin: 0; font-size: 16px; line-height: 1.45; min-height: 96px">Raisonnement très exigeant, agents sur plusieurs heures, quand Opus 5.5 ne suffit pas. Impose une rétention des données de 30 jours.</p>
+<div class="kv"><span>Prix sortie / MTok</span><span>40 $</span></div>
+<div class="kv"><span>Score AA (low → max)</span><span>54 → 65</span></div>
+<div class="kv"><span>Coût par tâche AA</span><span>9 → 27 $*</span></div>
+</div>
+</div>
+<p class="small" style="margin: 0">Score AA : indice Artificial Analysis v5.0.1 (relevé le 23/11/2026), 9 évaluations à dominante agentique, échelle 0–100. Coût par tâche : coût moyen mesuré par AA sur ces évaluations. *Fable 5.2 : de high à max, les coûts à low et medium ne sont pas publiés.</p>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; align-items: center; gap: 14px"><p class="sec">RÈGLE DE DÉCISION</p><span class="tag t-off">OFFICIEL</span></div>
+<div style="display: flex; gap: 16px; align-items: stretch">
+<div class="step"><span class="stepn">1</span><span style="font-size: 18px; font-weight: 600">Démarrer sur Opus 5.5</span><span class="small">Effort par défaut : medium.</span></div>
+<div class="step"><span class="stepn">2</span><span style="font-size: 18px; font-weight: 600">Descendre si la qualité tient</span><span class="small">Effort plus bas, ou Sonnet 5.5 / Haiku 5.5, validé sur des évaluations internes.</span></div>
+<div class="step"><span class="stepn">3</span><span style="font-size: 18px; font-weight: 600">Monter l'effort sinon</span><span class="small">high, puis xhigh pour les tâches longues (plus de 30 min).</span></div>
+<div class="step"><span class="stepn">4</span><span style="font-size: 18px; font-weight: 600">Fable 5.2 en dernier</span><span class="small">Si Opus 5.5 à effort élevé reste insuffisant, et si la rétention de 30 jours est acceptable pour les données traitées.</span></div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 20px">
+<p class="sec">TROIS MESSAGES</p>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px">
+<div class="msg">
+<span class="big">×10</span>
+<span style="font-size: 20px; font-weight: 600; line-height: 1.3">L'effort est un levier de coût aussi fort que le choix du modèle.</span>
+<span style="font-size: 15px; line-height: 1.5; color: #2A303C">Opus 5.5 gagne 24 points entre low et max pour un coût par tâche multiplié par 10. Haiku 5.5 en max égale à peu près Opus 5.5 en low. <span class="tag t-tie">TIERS</span></span>
+</div>
+<div class="msg">
+<span class="big">34–57 %</span>
+<span style="font-size: 20px; font-weight: 600; line-height: 1.3">Aucun modèle n'avoue toujours qu'il ne sait pas.</span>
+<span style="font-size: 15px; line-height: 1.5; color: #2A303C">Sans outils, face à une question qu'il ne maîtrise pas, le modèle invente une réponse plutôt que de s'abstenir dans 34 % des cas (Haiku 5.5), 50 % (Opus 5.5) et environ 57 % (Fable 5.2, estimation). Ancrer les réponses dans des sources et vérifier ce qui engage. <span class="tag t-tie">TIERS</span></span>
+</div>
+<div class="msg">
+<span class="big">Évals</span>
+<span style="font-size: 20px; font-weight: 600; line-height: 1.3">Les benchmarks orientent, ils ne décident pas.</span>
+<span style="font-size: 15px; line-height: 1.5; color: #2A303C">Anthropic juge lui-même les écarts de benchmarks peu fiables à ce niveau, et recommande de recalibrer l'effort sur ses propres évaluations à chaque changement de modèle, y compris de Fable 5.1 à 5.2. <span class="tag t-off">OFFICIEL</span></span>
+</div>
+</div>
+</section>
+
+<footer style="border-top: 1px solid #D5D8DF; padding-top: 22px; display: flex; flex-direction: column; gap: 6px">
+<p class="sec">SOURCES</p>
+<p class="small" style="margin: 0">Anthropic : Models overview, Effort, page modèle Fable 5.2 (platform.claude.com/docs) et anthropic.com/claude/fable, consultés le 23/11/2026. Artificial Analysis : pages modèles et classement (23/11/2026), article Intelligence Index v5 (27/10/2026). Taux d'hallucination : AA-Omniscience v1.1, relevé du 07/11 via suprmind.ai ; Fable 5.2 calculé à partir de l'exactitude et du score net publiés par AA. Détail, définitions et limites : version ingénierie.</p>
+</footer>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1600,"height":1700}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
