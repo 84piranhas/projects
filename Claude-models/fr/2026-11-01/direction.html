@@ -41,6 +41,38 @@ a{color:#1F5FAD}a:hover{color:#123E73}
 .cm-arch a{color:#9A4312;font-weight:600}
 #cm-poster{width:1600px;margin:0 auto}
 @media print{.cm-nav,.cm-arch{display:none}#cm-poster{zoom:1!important}}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+@media (max-width:899px){
+.cm-nav{position:static;padding:8px 12px;gap:8px 10px;font-size:13px}
+.cm-home{width:100%}
+#cm-poster{width:auto}
+#cm-poster>div{width:auto!important;min-height:0!important;padding:24px 16px 32px!important;gap:36px!important}
+#cm-poster h1{font-size:30px!important}
+#cm-poster h1 br{display:none}
+#cm-poster header p{font-size:16px!important}
+#cm-poster .sec{font-size:12px}
+#cm-poster .h2{font-size:23px}
+#cm-poster [style*="grid-template-columns"]{grid-template-columns:minmax(0,1fr)!important}
+#cm-poster [style*="170px repeat(5"]{grid-template-columns:96px repeat(5,128px)!important;overflow-x:auto;padding-bottom:8px}
+#cm-poster [style*="grid-template-columns: 130px"]{grid-template-columns:84px 132px 84px 84px!important;overflow-x:auto;font-size:13px!important}
+#cm-poster [style*="grid-template-columns: 150px"]{grid-template-columns:90px minmax(0,1fr) minmax(0,1fr)!important;font-size:13px!important}
+#cm-poster [style*="repeat(5, minmax(0, 1fr)); gap: 0"]>div{border-right:0!important;border-bottom:1px solid #D5D8DF}
+#cm-poster .cell{min-height:0;padding:10px}
+#cm-poster .score{font-size:26px}
+#cm-poster .ctext{font-size:13px}
+#cm-poster .card,#cm-poster .mcard{padding:18px}
+#cm-poster div:has(>.rowlab){flex-wrap:wrap;gap:4px 8px!important}
+#cm-poster .rowlab{width:auto;flex:1 1 auto;font-size:14px}
+#cm-poster .vals{width:auto;font-size:12px;order:2}
+#cm-poster .rowlab:empty,#cm-poster .vals:empty{display:none}
+#cm-poster div:has(>.rowlab)>div{order:3;flex:1 1 100%!important}
+#cm-poster .axl{font-size:10px}
+#cm-poster div:has(>.step){flex-direction:column!important}
+#cm-poster [style*="background: #FBF1E8"]{flex-direction:column!important;gap:6px!important}
+#cm-poster .big{font-size:36px}
+#cm-poster ol{font-size:16px!important}
+#cm-poster p[style*="min-height"]{min-height:0!important}
+}
 </style>
 
 </head>
@@ -134,7 +166,7 @@ a{color:#1F5FAD}a:hover{color:#123E73}
 </div>
 </div>
 <script>
-(function(){var p=document.getElementById('cm-poster');function fit(){p.style.zoom=Math.min(1,document.documentElement.clientWidth/1600);}fit();window.addEventListener('resize',fit);})();
+(function(){var p=document.getElementById('cm-poster');function fit(){var w=document.documentElement.clientWidth;p.style.zoom=w<900?'':Math.min(1,w/1600);}fit();window.addEventListener('resize',fit);})();
 </script>
 </body>
 </html>
