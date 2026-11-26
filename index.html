@@ -71,6 +71,28 @@
   }
   .links a:hover { text-decoration: underline; }
 
+  .archive { margin-top: 48px; border-top: 1px solid var(--border); padding-top: 20px; }
+  .archive summary {
+    display: inline-flex; align-items: center; gap: 10px; cursor: pointer; list-style: none;
+    font-size: 15px; font-weight: 600; color: var(--muted);
+    padding: 6px 14px 6px 10px; border: 1px solid var(--border); border-radius: 99px;
+    background: var(--surface); user-select: none;
+  }
+  .archive summary::-webkit-details-marker { display: none; }
+  .archive summary::before { content: "▸"; font-size: 12px; transition: transform .15s ease; }
+  .archive[open] summary::before { transform: rotate(90deg); }
+  .archive summary:hover { color: var(--text); }
+  .archive summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .archive .count {
+    font-size: 12px; min-width: 20px; padding: 0 6px; border-radius: 99px; text-align: center;
+    background: var(--border); color: var(--text);
+  }
+  .archive-note { color: var(--muted); font-size: 14px; margin: 14px 0 20px; }
+  .card.archived { box-shadow: none; }
+  .card.archived .thumb { filter: grayscale(1); opacity: .6; transition: filter .2s ease, opacity .2s ease; }
+  .card.archived:hover .thumb { filter: none; opacity: 1; }
+  .tag-archived { border-style: dashed; color: var(--text); }
+
   footer { margin-top: 48px; color: var(--muted); font-size: 14px; }
   footer a { color: inherit; }
 </style>
@@ -115,56 +137,6 @@
         <div class="links">
           <a href="pacman-by-claude/">Play →</a>
           <a href="https://github.com/84piranhas/pacman-by-claude">Source</a>
-        </div>
-      </div>
-    </article>
-
-    <!-- ===== Cahier de maths ===== -->
-    <article class="card">
-      <div class="thumb" style="background:linear-gradient(135deg,#e8f0fb,#d3e2f7)">
-        <svg viewBox="0 0 300 150" aria-hidden="true">
-          <g stroke="#9fb9df" stroke-width="1">
-            <path d="M0 30H300M0 55H300M0 80H300M0 105H300M0 130H300"/>
-          </g>
-          <path d="M40 0V150" stroke="#e58a8a" stroke-width="1.5"/>
-          <path d="M70 120 Q 120 10 170 70 T 270 40" fill="none" stroke="#2f5fa8" stroke-width="3" stroke-linecap="round"/>
-          <text x="62" y="52" font-family="Georgia, serif" font-style="italic" font-size="22" fill="#1f3f73">f(x) = x² − 3x</text>
-        </svg>
-      </div>
-      <div class="body">
-        <div class="tags"><span class="tag">Learning</span><span class="tag">Maths</span><span class="tag">Première</span></div>
-        <h2>Cahier de maths — Première</h2>
-        <p>An interactive revision notebook for my daughter's Première maths course: key lessons, worked examples and practice exercises, chapter by chapter.</p>
-        <div class="links">
-          <a href="cahiers/maths-premiere.html">Open the notebook →</a>
-        </div>
-      </div>
-    </article>
-
-    <!-- ===== Cahier de SES ===== -->
-    <article class="card">
-      <div class="thumb" style="background:linear-gradient(135deg,#eef6ea,#d9ecd0)">
-        <svg viewBox="0 0 300 150" aria-hidden="true">
-          <g stroke="#a9cc9a" stroke-width="1">
-            <path d="M0 30H300M0 55H300M0 80H300M0 105H300M0 130H300"/>
-          </g>
-          <path d="M40 0V150" stroke="#e58a8a" stroke-width="1.5"/>
-          <g fill="#3f7d32">
-            <rect x="70"  y="95" width="26" height="35" rx="3"/>
-            <rect x="110" y="70" width="26" height="60" rx="3"/>
-            <rect x="150" y="82" width="26" height="48" rx="3"/>
-            <rect x="190" y="45" width="26" height="85" rx="3"/>
-          </g>
-          <path d="M83 88 L123 62 L163 74 L203 36 L245 22" fill="none" stroke="#c4552d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-          <circle cx="245" cy="22" r="5" fill="#c4552d"/>
-        </svg>
-      </div>
-      <div class="body">
-        <div class="tags"><span class="tag">Learning</span><span class="tag">SES</span><span class="tag">Première</span></div>
-        <h2>Cahier de SES — Première</h2>
-        <p>A companion revision notebook for Sciences économiques et sociales: definitions, key mechanisms and review questions to prepare for tests.</p>
-        <div class="links">
-          <a href="cahiers/ses-premiere.html">Open the notebook →</a>
         </div>
       </div>
     </article>
@@ -394,6 +366,65 @@
     -->
 
   </main>
+
+  <!-- ===== Archives: no longer maintained, or superseded by another project. Move a card here and add class "archived" + the Archived tag. ===== -->
+  <details class="archive">
+    <summary>Archived projects <span class="count">2</span></summary>
+    <p class="archive-note">No longer maintained, or replaced by a newer project. Still online for reference.</p>
+    <div class="grid">
+
+        <!-- ===== Cahier de maths ===== -->
+        <article class="card archived">
+          <div class="thumb" style="background:linear-gradient(135deg,#e8f0fb,#d3e2f7)">
+            <svg viewBox="0 0 300 150" aria-hidden="true">
+              <g stroke="#9fb9df" stroke-width="1">
+                <path d="M0 30H300M0 55H300M0 80H300M0 105H300M0 130H300"/>
+              </g>
+              <path d="M40 0V150" stroke="#e58a8a" stroke-width="1.5"/>
+              <path d="M70 120 Q 120 10 170 70 T 270 40" fill="none" stroke="#2f5fa8" stroke-width="3" stroke-linecap="round"/>
+              <text x="62" y="52" font-family="Georgia, serif" font-style="italic" font-size="22" fill="#1f3f73">f(x) = x² − 3x</text>
+            </svg>
+          </div>
+          <div class="body">
+            <div class="tags"><span class="tag tag-archived">Archived</span><span class="tag">Learning</span><span class="tag">Maths</span><span class="tag">Première</span></div>
+            <h2>Cahier de maths — Première</h2>
+            <p>An interactive revision notebook for my daughter's Première maths course: key lessons, worked examples and practice exercises, chapter by chapter.</p>
+            <div class="links">
+              <a href="cahiers/maths-premiere.html">Open the notebook →</a>
+            </div>
+          </div>
+        </article>
+
+        <!-- ===== Cahier de SES ===== -->
+        <article class="card archived">
+          <div class="thumb" style="background:linear-gradient(135deg,#eef6ea,#d9ecd0)">
+            <svg viewBox="0 0 300 150" aria-hidden="true">
+              <g stroke="#a9cc9a" stroke-width="1">
+                <path d="M0 30H300M0 55H300M0 80H300M0 105H300M0 130H300"/>
+              </g>
+              <path d="M40 0V150" stroke="#e58a8a" stroke-width="1.5"/>
+              <g fill="#3f7d32">
+                <rect x="70"  y="95" width="26" height="35" rx="3"/>
+                <rect x="110" y="70" width="26" height="60" rx="3"/>
+                <rect x="150" y="82" width="26" height="48" rx="3"/>
+                <rect x="190" y="45" width="26" height="85" rx="3"/>
+              </g>
+              <path d="M83 88 L123 62 L163 74 L203 36 L245 22" fill="none" stroke="#c4552d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="245" cy="22" r="5" fill="#c4552d"/>
+            </svg>
+          </div>
+          <div class="body">
+            <div class="tags"><span class="tag tag-archived">Archived</span><span class="tag">Learning</span><span class="tag">SES</span><span class="tag">Première</span></div>
+            <h2>Cahier de SES — Première</h2>
+            <p>A companion revision notebook for Sciences économiques et sociales: definitions, key mechanisms and review questions to prepare for tests.</p>
+            <div class="links">
+              <a href="cahiers/ses-premiere.html">Open the notebook →</a>
+            </div>
+          </div>
+        </article>
+
+    </div>
+  </details>
 
   <footer>
     Made by <a href="https://github.com/84piranhas">84piranhas</a> with Claude · Last updated November 2026
