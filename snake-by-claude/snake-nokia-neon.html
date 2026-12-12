@@ -1,0 +1,2192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#05020d">
+<title>Snake · Nokia / Neon</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #05020d;
+    touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent; overscroll-behavior: none;
+  }
+  canvas { position: fixed; left: 0; top: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+</style>
+</head>
+<body>
+<canvas id="screen" tabindex="0" aria-label="Snake game. Arrow keys to move, Enter to confirm, Space to pause."></canvas>
+<script>
+/* =====================================================================
+   SNAKE · NOKIA / NEON
+   One game core (rules, timing, input) and two interchangeable renderers.
+   Everything lives in this single IIFE; no external assets of any kind.
+
+   Sections
+     1. Utilities
+     2. Persistent settings (localStorage, always guarded)
+     3. Mode configurations: grids, maze maps, timing and scoring constants
+     4. Maze compilation and start-up validation
+     5. Game core (state + rules, knows nothing about drawing)
+     6. Audio (tiny Web Audio synth, one voice set per display mode)
+     7. Bitmap font and pixel sprites (used by the NOKIA renderer)
+     8. NokiaRenderer: 84x48 monochrome LCD
+     9. NeonRenderer: high-resolution neon arcade
+    10. App: screens, menu, input, fixed-timestep main loop
+   ===================================================================== */
+(function () {
+'use strict';
+
+/* =====================================================================
+   1. UTILITIES
+   ===================================================================== */
+const DIR_UP = 0, DIR_RIGHT = 1, DIR_DOWN = 2, DIR_LEFT = 3;
+const DX = [0, 1, 0, -1];
+const DY = [-1, 0, 1, 0];
+const OPPOSITE = [DIR_DOWN, DIR_LEFT, DIR_UP, DIR_RIGHT];
+const TAU = Math.PI * 2;
+
+function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+function lerp(a, b, t) { return a + (b - a) * t; }
+function mod(a, n) { return ((a % n) + n) % n; }
+/** Step between two neighbouring cells on a wrapping axis, always -1, 0 or 1. */
+function wrapDelta(d, n) { return d > 1 ? d - n : (d < -1 ? d + n : d); }
+function dirFromDelta(dx, dy) {
+  if (dx > 0) return DIR_RIGHT;
+  if (dx < 0) return DIR_LEFT;
+  return dy > 0 ? DIR_DOWN : DIR_UP;
+}
+function pad4(n) { const s = String(n); return s.length >= 4 ? s : '0000'.slice(s.length) + s; }
+const MAZE_NAMES = ['NO MAZE', 'MAZE 1', 'MAZE 2', 'MAZE 3', 'MAZE 4', 'MAZE 5'];
+function mazeName(i) { return MAZE_NAMES[i] || 'MAZE ' + i; }
+/** Small seeded PRNG: a game is fully deterministic for a given seed. */
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/* =====================================================================
+   2. PERSISTENT SETTINGS
+   Display mode, level, maze, sound and the top scores, one JSON blob.
+   Top scores are keyed by (mode, level, maze) because the grids differ.
+   ===================================================================== */
+const STORE_KEY = 'snake-nokia-neon/v1';
+const Store = {
+  data: { mode: 'NOKIA', level: 5, maze: 0, sound: false, top: {} },
+  load() {
+    try {
+      const raw = window.localStorage.getItem(STORE_KEY);
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      if (!d || typeof d !== 'object') return;
+      if (d.mode === 'NOKIA' || d.mode === 'NEON') this.data.mode = d.mode;
+      if (Number.isInteger(d.level) && d.level >= 1 && d.level <= LEVELS) this.data.level = d.level;
+      if (Number.isInteger(d.maze) && d.maze >= 0 && d.maze <= 5) this.data.maze = d.maze;
+      this.data.sound = d.sound === true;
+      if (d.top && typeof d.top === 'object') {
+        for (const k in d.top) {
+          const v = d.top[k];
+          if (typeof v === 'number' && isFinite(v) && v > 0) this.data.top[k] = Math.floor(v);
+        }
+      }
+    } catch (e) { /* private mode, quota, corrupted JSON: keep the defaults */ }
+  },
+  save() {
+    try { window.localStorage.setItem(STORE_KEY, JSON.stringify(this.data)); } catch (e) { /* ignore */ }
+  },
+  key(mode, level, maze) { return mode + '|' + level + '|' + maze; },
+  getTop(mode, level, maze) { return this.data.top[this.key(mode, level, maze)] || 0; },
+  setTop(mode, level, maze, v) { this.data.top[this.key(mode, level, maze)] = v; this.save(); }
+};
+
+/* =====================================================================
+   3. MODE CONFIGURATIONS
+   Each display mode has its own grid and its own maze maps (same design
+   intent, adapted to the size). '#' = wall, '.' = free.
+   An open border cell must face an open cell on the opposite border:
+   the snake always wraps around the grid, walls are what stop it.
+   ===================================================================== */
+const LEVELS = 9;
+
+/* --- NOKIA: 20 x 10 cells of 4x4 LCD pixels --------------------------- */
+const NOKIA_MAZES = [
+  { label: 'NONE', map: null },
+  { label: '1', map: [               // a single wall around the border
+    '####################',
+    '#..................#',
+    '#..................#',
+    '#..................#',
+    '#..................#',
+    '#..................#',
+    '#..................#',
+    '#..................#',
+    '#..................#',
+    '####################'
+  ] },
+  { label: '2', map: [               // border + two long bars
+    '####################',
+    '#..................#',
+    '#..................#',
+    '#....##########....#',
+    '#..................#',
+    '#..................#',
+    '#....##########....#',
+    '#..................#',
+    '#..................#',
+    '####################'
+  ] },
+  { label: '3', map: [               // open corners + brackets, gaps wrap around
+    '######........######',
+    '#..................#',
+    '#...##........##...#',
+    '....#..........#....',
+    '....................',
+    '....................',
+    '....#..........#....',
+    '#...##........##...#',
+    '#..................#',
+    '######........######'
+  ] },
+  { label: '4', map: [               // four rooms joined by a central corridor
+    '####################',
+    '#.....#......#.....#',
+    '#.....#......#.....#',
+    '#.....#..##..#.....#',
+    '....................',
+    '....................',
+    '#.....#..##..#.....#',
+    '#.....#......#.....#',
+    '#.....#......#.....#',
+    '####################'
+  ] },
+  { label: '5', map: [               // tight corridors, gaps on every side
+    '###...########...###',
+    '#.....#......#.....#',
+    '#.###.#.####.#.###.#',
+    '#.#..............#.#',
+    '....##..#..#..##....',
+    '#...#..........#...#',
+    '#.#..............#.#',
+    '#.###.#.####.#.###.#',
+    '#.....#......#.....#',
+    '###...########...###'
+  ] }
+];
+
+/* --- NEON: 32 x 18 cells (16:9) ---------------------------------------- */
+const NEON_MAZES = [
+  { label: 'NONE', map: null },
+  { label: '1', map: [
+    '################################',
+    '#..............................#',
+    '#..............................#',
+    '#..............................#',
+    '#..............................#',
+    '#..............................#',
+    '#..............................#',
+    '#..............................#',
+    '#..............................#',
+    '#..............................#',
+    '#..............................#',
+    '#..............................#',
+    '#..............................#',
+    '#..............................#',
+    '#..............................#',
+    '#..............................#',
+    '#..............................#',
+    '################################'
+  ] },
+  { label: '2', map: [
+    '################################',
+    '#..............................#',
+    '#..............................#',
+    '#..............................#',
+    '#..............................#',
+    '#.......################.......#',
+    '#..............................#',
+    '#..............................#',
+    '#..............................#',
+    '#..............................#',
+    '#..............................#',
+    '#..............................#',
+    '#.......################.......#',
+    '#..............................#',
+    '#..............................#',
+    '#..............................#',
+    '#..............................#',
+    '################################'
+  ] },
+  { label: '3', map: [
+    '##########............##########',
+    '#..............................#',
+    '#..............................#',
+    '#.....####............####.....#',
+    '#.....#..................#.....#',
+    '#.....#..................#.....#',
+    '................................',
+    '................................',
+    '................................',
+    '................................',
+    '................................',
+    '................................',
+    '#.....#..................#.....#',
+    '#.....#..................#.....#',
+    '#.....####............####.....#',
+    '#..............................#',
+    '#..............................#',
+    '##########............##########'
+  ] },
+  { label: '4', map: [
+    '################################',
+    '#.........#..........#.........#',
+    '#.........#..........#.........#',
+    '#..#####..#..........#..#####..#',
+    '#.........#..........#.........#',
+    '#.........#....##....#.........#',
+    '#.........#....##....#.........#',
+    '................................',
+    '................................',
+    '................................',
+    '................................',
+    '#.........#....##....#.........#',
+    '#.........#....##....#.........#',
+    '#.........#..........#.........#',
+    '#..#####..#..........#..#####..#',
+    '#.........#..........#.........#',
+    '#.........#..........#.........#',
+    '################################'
+  ] },
+  { label: '5', map: [
+    '####.....##############.....####',
+    '#.........#..........#.........#',
+    '#.######..#..######..#..######.#',
+    '#.#..........................#.#',
+    '#.#..####..............####..#.#',
+    '#.#..#....................#..#.#',
+    '#....#.....####..####.....#....#',
+    '#..............................#',
+    '.....#....................#.....',
+    '.....#....................#.....',
+    '#..............................#',
+    '#....#.....####..####.....#....#',
+    '#.#..#....................#..#.#',
+    '#.#..####..............####..#.#',
+    '#.#..........................#.#',
+    '#.######..#..######..#..######.#',
+    '#.........#..........#.........#',
+    '####.....##############.....####'
+  ] }
+];
+
+/**
+ * Everything a game needs to know about its mode. Grid-dependent values
+ * (start length, bug lifetime, tick table) are scaled per mode.
+ */
+const MODES = {
+  NOKIA: {
+    id: 'NOKIA',
+    COLS: 20, ROWS: 10,               // playfield in cells (80x40 LCD pixels)
+    INITIAL_LENGTH: 7,                // segments at start
+    START_X: 11, START_Y: 5,          // head cell at start
+    START_DIR: DIR_RIGHT,
+    START_CLEAR_AHEAD: 3,             // free cells required in front of the head
+    TICK_MS: [400, 316, 250, 197, 155, 123, 97, 76, 60],   // level 1..9
+    FOOD_POINTS_PER_LEVEL: 1,         // points per food = level x this
+    BUG_EVERY_FOODS: 5,               // a bonus bug after every N foods
+    BUG_LIFETIME_TICKS: 36,           // how long the bug stays, in snake steps
+    BUG_BONUS_PER_LEVEL: 10,          // max bonus = level x this, falling with time
+    BUG_GROWTH: 0,                    // extra segments for eating a bug
+    BUG_KINDS: 4,
+    START_DELAY_MS: 500,              // pause before the first step
+    DEATH_DELAY_MS: 1600,             // death animation before Game Over
+    MAZES: NOKIA_MAZES
+  },
+  NEON: {
+    id: 'NEON',
+    COLS: 32, ROWS: 18,
+    INITIAL_LENGTH: 10,
+    START_X: 17, START_Y: 9,
+    START_DIR: DIR_RIGHT,
+    START_CLEAR_AHEAD: 5,
+    TICK_MS: [320, 260, 211, 171, 139, 112, 91, 74, 60],   // a bit quicker: the grid is wider
+    FOOD_POINTS_PER_LEVEL: 1,
+    BUG_EVERY_FOODS: 5,
+    BUG_LIFETIME_TICKS: 60,
+    BUG_BONUS_PER_LEVEL: 10,
+    BUG_GROWTH: 0,
+    BUG_KINDS: 4,
+    START_DELAY_MS: 1200,
+    DEATH_DELAY_MS: 1700,
+    MAZES: NEON_MAZES
+  }
+};
+
+/* =====================================================================
+   4. MAZE COMPILATION AND VALIDATION
+   Turns the ASCII maps into typed arrays and checks, once at start-up:
+   map size, characters, start cells and the cells ahead, border gaps
+   facing each other. A flood fill from the start marks the reachable
+   cells: food and bugs only ever spawn there.
+   ===================================================================== */
+function compileMode(cfg) {
+  const C = cfg.COLS, R = cfg.ROWS, errors = [];
+  if (cfg.TICK_MS.length !== LEVELS) errors.push(cfg.id + ': TICK_MS needs ' + LEVELS + ' values');
+  if (cfg.INITIAL_LENGTH < 2) errors.push(cfg.id + ': INITIAL_LENGTH must be at least 2');
+  cfg.compiled = [];
+  for (let m = 0; m < cfg.MAZES.length; m++) {
+    const mz = cfg.MAZES[m], where = cfg.id + ' maze ' + mz.label + ': ';
+    const walls = new Uint8Array(C * R);
+    if (mz.map) {
+      if (mz.map.length !== R) errors.push(where + mz.map.length + ' rows, expected ' + R);
+      for (let y = 0; y < Math.min(R, mz.map.length); y++) {
+        const row = mz.map[y];
+        if (row.length !== C) errors.push(where + 'row ' + y + ' has ' + row.length + ' columns, expected ' + C);
+        for (let x = 0; x < Math.min(C, row.length); x++) {
+          const ch = row[x];
+          if (ch === '#') walls[y * C + x] = 1;
+          else if (ch !== '.') errors.push(where + 'unexpected "' + ch + '" at ' + x + ',' + y);
+        }
+      }
+    }
+    // The start body and the first cells ahead of the head must be free.
+    const d = cfg.START_DIR;
+    for (let k = -cfg.START_CLEAR_AHEAD; k < cfg.INITIAL_LENGTH; k++) {
+      const x = mod(cfg.START_X - DX[d] * k, C), y = mod(cfg.START_Y - DY[d] * k, R);
+      if (walls[y * C + x]) errors.push(where + (k < 0 ? 'cell ahead of the start ' : 'start cell ') + x + ',' + y + ' is a wall');
+    }
+    // A gap in the border must face a gap: wrapping into a wall would be a trap.
+    for (let x = 0; x < C; x++) {
+      if (walls[x] !== walls[(R - 1) * C + x]) errors.push(where + 'top/bottom border differ at column ' + x);
+    }
+    for (let y = 0; y < R; y++) {
+      if (walls[y * C] !== walls[y * C + C - 1]) errors.push(where + 'left/right border differ at row ' + y);
+    }
+    // Reachable cells (4-neighbourhood, with wrap-around).
+    const reach = new Uint8Array(C * R), stack = new Int32Array(C * R);
+    let sp = 0, count = 0;
+    const s0 = cfg.START_Y * C + cfg.START_X;
+    if (!walls[s0]) { reach[s0] = 1; stack[sp++] = s0; }
+    while (sp > 0) {
+      const i = stack[--sp], x = i % C, y = (i / C) | 0;
+      count++;
+      for (let dd = 0; dd < 4; dd++) {
+        const j = mod(y + DY[dd], R) * C + mod(x + DX[dd], C);
+        if (!walls[j] && !reach[j]) { reach[j] = 1; stack[sp++] = j; }
+      }
+    }
+    cfg.compiled.push({ label: mz.label, walls: walls, reach: reach, reachable: count });
+  }
+  return errors;
+}
+
+/* =====================================================================
+   5. GAME CORE
+   Pure rules and state. The snake is a ring buffer (no allocation per
+   step) plus an occupancy grid for O(1) collision tests. Renderers only
+   read this object; it reports what happens through listener(type, ...).
+   ===================================================================== */
+class Game {
+  constructor(cfg, level, mazeIndex, seed, listener) {
+    const C = cfg.COLS, R = cfg.ROWS, maze = cfg.compiled[mazeIndex];
+    this.cfg = cfg; this.level = level; this.mazeIndex = mazeIndex;
+    this.cols = C; this.rows = R;
+    this.walls = maze.walls; this.reach = maze.reach;
+    this.tickMs = cfg.TICK_MS[level - 1];
+    this.cap = C * R;
+    this.sx = new Int16Array(this.cap);     // ring buffer: x of each segment
+    this.sy = new Int16Array(this.cap);     // ring buffer: y of each segment
+    this.sfed = new Uint8Array(this.cap);   // ring buffer: segment carries a meal (bulge)
+    this.occ = new Uint8Array(this.cap);    // 1 where the snake is
+    this.scratch = new Int32Array(this.cap);
+    this.head = 0; this.len = 0;
+    this.rng = mulberry32(seed);
+    this.listener = listener || null;
+    this.dir = cfg.START_DIR;
+    this.queue = new Int8Array(2); this.qlen = 0;   // at most 2 buffered turns
+    this.foodX = -1; this.foodY = -1;
+    this.bug = { active: false, x: 0, y: 0, kind: 0, left: 0, life: cfg.BUG_LIFETIME_TICKS, spawnTick: -1 };
+    this.score = 0; this.foods = 0; this.sinceBug = 0; this.growPending = 0;
+    this.ticks = 0; this.alive = true; this.won = false; this.cause = '';
+    this.prevTailX = 0; this.prevTailY = 0; this.tailMoved = false;  // for interpolation
+    this.delayMs = cfg.START_DELAY_MS; this.acc = 0;
+    // Lay the snake out behind its head, tail first.
+    for (let k = cfg.INITIAL_LENGTH - 1; k >= 0; k--) {
+      this.pushHead(mod(cfg.START_X - DX[this.dir] * k, C), mod(cfg.START_Y - DY[this.dir] * k, R), 0);
+    }
+    this.prevTailX = this.segX(this.len - 1); this.prevTailY = this.segY(this.len - 1);
+    this.spawnFood();
+  }
+
+  /* --- segment access: k = 0 is the head, len - 1 the tail ------------ */
+  ring(k) { const i = this.head - k; return i < 0 ? i + this.cap : i; }
+  segX(k) { return this.sx[this.ring(k)]; }
+  segY(k) { return this.sy[this.ring(k)]; }
+  segFed(k) { return this.sfed[this.ring(k)]; }
+  pushHead(x, y, fed) {
+    this.head = this.len === 0 ? 0 : (this.head + 1) % this.cap;
+    this.sx[this.head] = x; this.sy[this.head] = y; this.sfed[this.head] = fed;
+    this.occ[y * this.cols + x] = 1;
+    this.len++;
+  }
+  popTail() {
+    const i = this.ring(this.len - 1);
+    this.occ[this.sy[i] * this.cols + this.sx[i]] = 0;
+    this.sfed[i] = 0;
+    this.len--;
+  }
+  /** Direction the head actually travelled last (wrap-aware). */
+  headDir() {
+    if (this.len < 2) return this.dir;
+    const dx = wrapDelta(this.segX(0) - this.segX(1), this.cols);
+    const dy = wrapDelta(this.segY(0) - this.segY(1), this.rows);
+    return dirFromDelta(dx, dy);
+  }
+  /** True when food or a bug sits right in front of the head (open mouth). */
+  foodAhead() {
+    const d = this.headDir();
+    const x = mod(this.segX(0) + DX[d], this.cols), y = mod(this.segY(0) + DY[d], this.rows);
+    if (x === this.foodX && y === this.foodY) return true;
+    const b = this.bug;
+    return b.active && y === b.y && (x === b.x || x === b.x + 1);
+  }
+  /** Bonus the bug is worth right now: falls with the time it has been out. */
+  bugBonus() {
+    const b = this.bug;
+    return Math.max(this.level, Math.round(this.cfg.BUG_BONUS_PER_LEVEL * this.level * b.left / b.life));
+  }
+  emit(type, x, y, v) { if (this.listener) this.listener(type, x, y, v, this); }
+
+  /* --- input ----------------------------------------------------------- */
+  /**
+   * Buffer a turn. Compared with the last buffered direction (or the
+   * current one), so two quick turns can never add up to a reversal.
+   */
+  queueDir(d) {
+    if (!this.alive) return false;
+    const last = this.qlen > 0 ? this.queue[this.qlen - 1] : this.dir;
+    if (d === last || d === OPPOSITE[last]) return false;
+    if (this.qlen >= 2) return false;
+    this.queue[this.qlen++] = d;
+    return true;
+  }
+
+  /* --- timing: fixed timestep ------------------------------------------ */
+  /** Advance by dtMs of real time; returns the render interpolation alpha. */
+  advance(dtMs) {
+    if (!this.alive) return 1;
+    if (this.delayMs > 0) {
+      this.delayMs -= dtMs;
+      if (this.delayMs > 0) return 1;
+      dtMs = -this.delayMs; this.delayMs = 0;
+    }
+    this.acc += dtMs;
+    let steps = 0;
+    while (this.acc >= this.tickMs && this.alive) {
+      this.tick();
+      this.acc -= this.tickMs;
+      if (++steps >= 8) { this.acc = 0; break; }   // never spiral after a stall
+    }
+    if (!this.alive || this.ticks === 0) return 1;
+    return this.acc / this.tickMs;
+  }
+
+  /* --- one logic step ---------------------------------------------------- */
+  tick() {
+    if (!this.alive) return;
+    this.ticks++;
+    if (this.qlen > 0) { this.dir = this.queue[0]; this.queue[0] = this.queue[1]; this.qlen--; }
+    const C = this.cols, R = this.rows;
+    const nx = mod(this.segX(0) + DX[this.dir], C), ny = mod(this.segY(0) + DY[this.dir], R);
+    const n = ny * C + nx;
+    const growing = this.growPending > 0;
+    const tx = this.segX(this.len - 1), ty = this.segY(this.len - 1);
+
+    // Collisions. The tail cell is only safe when the tail leaves it this step.
+    if (this.walls[n]) { this.die('wall'); return; }
+    if (this.occ[n] && !(nx === tx && ny === ty && !growing)) { this.die('self'); return; }
+
+    // Move: free the tail first (unless growing), then place the new head.
+    this.prevTailX = tx; this.prevTailY = ty;
+    if (growing) { this.growPending--; this.tailMoved = false; }
+    else { this.popTail(); this.tailMoved = true; }
+    this.pushHead(nx, ny, 0);
+
+    // Eat.
+    const b = this.bug;
+    if (nx === this.foodX && ny === this.foodY) {
+      const pts = this.level * this.cfg.FOOD_POINTS_PER_LEVEL;
+      this.score += pts; this.foods++; this.sinceBug++;
+      this.growPending += 1;
+      this.sfed[this.head] = 1;
+      this.emit('eat', nx, ny, pts);
+      let wantBug = false;
+      if (this.sinceBug >= this.cfg.BUG_EVERY_FOODS) { this.sinceBug = 0; wantBug = !b.active; }
+      if (!this.spawnFood()) {
+        // Only the bug stands in the way: drop it and try again.
+        if (b.active) { b.active = false; this.spawnFood(); }
+        if (this.foodX < 0) { this.win(); return; }
+      }
+      if (wantBug) this.spawnBug();
+    } else if (b.active && ny === b.y && (nx === b.x || nx === b.x + 1)) {
+      const bonus = this.bugBonus();
+      this.score += bonus;
+      b.active = false;
+      if (this.cfg.BUG_GROWTH > 0) { this.growPending += this.cfg.BUG_GROWTH; this.sfed[this.head] = 1; }
+      this.emit('bonus', b.x, b.y, bonus);
+    }
+
+    // Bug countdown (not on the step it appeared).
+    if (b.active && b.spawnTick !== this.ticks) {
+      b.left--;
+      if (b.left <= 0) { b.active = false; this.emit('bugGone', b.x, b.y, 0); }
+    }
+  }
+
+  spawnFood() {
+    const C = this.cols, N = C * this.rows, free = this.scratch, b = this.bug;
+    let n = 0;
+    for (let i = 0; i < N; i++) {
+      if (!this.reach[i] || this.occ[i]) continue;          // reach is 0 on walls
+      if (b.active && ((i / C) | 0) === b.y) { const x = i % C; if (x === b.x || x === b.x + 1) continue; }
+      free[n++] = i;
+    }
+    if (n === 0) { this.foodX = -1; this.foodY = -1; return false; }
+    const i = free[(this.rng() * n) | 0];
+    this.foodX = i % C; this.foodY = (i / C) | 0;
+    return true;
+  }
+
+  /** A bug is two cells wide (x and x + 1); it never straddles the edge. */
+  spawnBug() {
+    const C = this.cols, R = this.rows, free = this.scratch, b = this.bug;
+    const fi = this.foodX < 0 ? -9 : this.foodY * C + this.foodX;
+    let n = 0;
+    for (let y = 0; y < R; y++) {
+      for (let x = 0; x < C - 1; x++) {
+        const i = y * C + x;
+        if (!this.reach[i] || !this.reach[i + 1] || this.occ[i] || this.occ[i + 1] || i === fi || i + 1 === fi) continue;
+        free[n++] = i;
+      }
+    }
+    if (n === 0) return false;
+    const i = free[(this.rng() * n) | 0];
+    b.active = true; b.x = i % C; b.y = (i / C) | 0;
+    b.kind = (this.rng() * this.cfg.BUG_KINDS) | 0;
+    b.left = b.life; b.spawnTick = this.ticks;
+    this.emit('bugSpawn', b.x, b.y, 0);
+    return true;
+  }
+
+  die(cause) { this.alive = false; this.cause = cause; this.qlen = 0; this.emit('death', this.segX(0), this.segY(0), 0); }
+  win() { this.alive = false; this.won = true; this.cause = 'full'; this.emit('death', this.segX(0), this.segY(0), 0); }
+}
+
+/* =====================================================================
+   6. AUDIO
+   Muted by default; the AudioContext is only created or resumed from a
+   user gesture. Safari can mark a context 'interrupted' and refuse to
+   resume it: then it is replaced by a fresh one.
+   ===================================================================== */
+const Sound = {
+  ctx: null, out: null, on: false, voice: 'NOKIA', triedAt: 0,
+  unlock() {
+    if (!this.on) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (this.ctx && this.ctx.state !== 'running' && this.ctx.state !== 'closed' &&
+          this.triedAt && performance.now() - this.triedAt > 1000) {
+        try { this.ctx.close(); } catch (e) { /* ignore */ }
+        this.ctx = null;
+      }
+      if (!this.ctx || this.ctx.state === 'closed') {
+        this.ctx = new AC();
+        this.out = this.ctx.createGain();
+        this.out.gain.value = 0.7;
+        this.out.connect(this.ctx.destination);
+        this.triedAt = 0;
+      }
+      if (this.ctx.state === 'running') { this.triedAt = 0; return; }
+      this.triedAt = performance.now();
+      const p = this.ctx.resume();
+      if (p && p.catch) p.catch(function () {});
+      // iOS only unlocks output once a sound actually starts inside the gesture.
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.ctx.createBuffer(1, 1, 22050);
+      src.connect(this.ctx.destination);
+      src.start(0);
+    } catch (e) { this.ctx = null; }
+  },
+  /** One oscillator note. flat = constant level (LCD beep) instead of a decay. */
+  tone(type, f0, f1, dur, vol, delay, flat) {
+    const ctx = this.ctx;
+    if (!this.on || !ctx || ctx.state !== 'running') return;
+    try {
+      const t0 = ctx.currentTime + (delay || 0);
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(f0, t0);
+      if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t0 + dur);
+      if (flat) {
+        g.gain.setValueAtTime(vol, t0);
+        g.gain.setValueAtTime(vol, t0 + Math.max(0, dur - 0.006));
+        g.gain.linearRampToValueAtTime(0.0001, t0 + dur);
+      } else {
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(vol, t0 + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      }
+      o.connect(g); g.connect(this.out);
+      o.start(t0); o.stop(t0 + dur + 0.03);
+    } catch (e) { /* ignore */ }
+  },
+  play(name) {
+    if (!this.on) return;
+    const fn = VOICES[this.voice] && VOICES[this.voice][name];
+    if (fn) fn(this);
+  }
+};
+
+const VOICES = {
+  // Short square-wave beeps, like a phone buzzer.
+  NOKIA: {
+    move(s)    { s.tone('square', 1760, 1760, 0.018, 0.05, 0, true); },
+    select(s)  { s.tone('square', 1320, 1320, 0.05, 0.06, 0, true); },
+    start(s)   { s.tone('square', 988, 988, 0.06, 0.06, 0, true); s.tone('square', 1319, 1319, 0.08, 0.06, 0.08, true); },
+    eat(s)     { s.tone('square', 2093, 2093, 0.035, 0.06, 0, true); },
+    bug(s)     { s.tone('square', 1568, 1568, 0.04, 0.05, 0, true); s.tone('square', 1568, 1568, 0.04, 0.05, 0.07, true); },
+    bugGone(s) { s.tone('square', 784, 784, 0.06, 0.05, 0, true); },
+    bonus(s)   { s.tone('square', 1568, 1568, 0.05, 0.06, 0, true); s.tone('square', 2093, 2093, 0.05, 0.06, 0.06, true); s.tone('square', 2637, 2637, 0.08, 0.06, 0.12, true); },
+    death(s)   { for (let i = 0; i < 3; i++) s.tone('square', 196, 196, 0.12, 0.08, i * 0.17, true); }
+  },
+  // Richer synth blips: slides, arpeggios and a falling sweep.
+  NEON: {
+    move(s)    { s.tone('triangle', 880, 990, 0.045, 0.07); },
+    select(s)  { s.tone('triangle', 660, 1320, 0.09, 0.08); s.tone('sine', 1320, 1320, 0.07, 0.05, 0.05); },
+    start(s)   { const f = [523, 659, 784, 1047]; for (let i = 0; i < 4; i++) s.tone('triangle', f[i], f[i], 0.14, 0.08, i * 0.07); },
+    eat(s)     { s.tone('square', 660, 1320, 0.06, 0.035); s.tone('triangle', 1320, 1760, 0.06, 0.07, 0.03); },
+    bug(s)     { s.tone('sine', 300, 900, 0.18, 0.08); s.tone('triangle', 900, 1200, 0.1, 0.05, 0.15); },
+    bugGone(s) { s.tone('triangle', 700, 250, 0.25, 0.07); },
+    bonus(s)   { const f = [1047, 1319, 1568, 2093, 2637]; for (let i = 0; i < 5; i++) { s.tone('triangle', f[i], f[i], 0.1, 0.08, i * 0.055); s.tone('square', f[i] / 2, f[i] / 2, 0.08, 0.02, i * 0.055); } },
+    death(s)   { s.tone('sawtooth', 660, 50, 0.8, 0.06); s.tone('square', 330, 40, 0.9, 0.035); s.tone('triangle', 140, 40, 1.0, 0.1); }
+  }
+};
+
+/* =====================================================================
+   7. BITMAP FONT AND PIXEL SPRITES (NOKIA)
+   Glyphs are 5 pixels high, 1 to 5 wide, defined row by row ('|').
+   Sprites face right; rotated copies are generated at start-up.
+   ===================================================================== */
+const FONT_SRC = {
+  A: '.X.|X.X|XXX|X.X|X.X', B: 'XX.|X.X|XX.|X.X|XX.', C: '.XX|X..|X..|X..|.XX',
+  D: 'XX.|X.X|X.X|X.X|XX.', E: 'XXX|X..|XX.|X..|XXX', F: 'XXX|X..|XX.|X..|X..',
+  G: '.XX|X..|X.X|X.X|.XX', H: 'X.X|X.X|XXX|X.X|X.X', I: 'XXX|.X.|.X.|.X.|XXX',
+  J: '..X|..X|..X|X.X|.X.', K: 'X.X|X.X|XX.|X.X|X.X', L: 'X..|X..|X..|X..|XXX',
+  M: 'X...X|XX.XX|X.X.X|X...X|X...X', N: 'X..X|XX.X|X.XX|X..X|X..X',
+  O: '.X.|X.X|X.X|X.X|.X.', P: 'XX.|X.X|XX.|X..|X..', Q: '.X.|X.X|X.X|XX.|.XX',
+  R: 'XX.|X.X|XX.|X.X|X.X', S: '.XX|X..|.X.|..X|XX.', T: 'XXX|.X.|.X.|.X.|.X.',
+  U: 'X.X|X.X|X.X|X.X|XXX', V: 'X.X|X.X|X.X|X.X|.X.', W: 'X...X|X...X|X.X.X|XX.XX|X...X',
+  X: 'X.X|X.X|.X.|X.X|X.X', Y: 'X.X|X.X|.X.|.X.|.X.', Z: 'XXX|..X|.X.|X..|XXX',
+  '0': 'XXX|X.X|X.X|X.X|XXX', '1': '.X.|XX.|.X.|.X.|XXX', '2': 'XX.|..X|.X.|X..|XXX',
+  '3': 'XX.|..X|.X.|..X|XX.', '4': 'X.X|X.X|XXX|..X|..X', '5': 'XXX|X..|XX.|..X|XX.',
+  '6': '.XX|X..|XXX|X.X|XXX', '7': 'XXX|..X|.X.|.X.|.X.', '8': 'XXX|X.X|XXX|X.X|XXX',
+  '9': 'XXX|X.X|XXX|..X|XX.',
+  ' ': '..|..|..|..|..', '.': '.|.|.|.|X', ',': '.|.|.|X|X', ':': '.|X|.|X|.',
+  '!': 'X|X|X|.|X', '?': 'XX.|..X|.X.|...|.X.', '-': '...|...|XXX|...|...',
+  '+': '...|.X.|XXX|.X.|...', '/': '..X|..X|.X.|X..|X..', '(': '.X|X.|X.|X.|.X',
+  ')': 'X.|.X|.X|.X|X.', "'": 'X|X|.|.|.', '=': '...|XXX|...|XXX|...',
+  '*': '...|X.X|.X.|X.X|...', '<': '..X|.X.|X..|.X.|..X', '>': 'X..|.X.|..X|.X.|X..',
+  '%': 'X.X|..X|.X.|X..|X.X', '·': '.|.|X|.|.'
+};
+const GLYPHS = new Array(256);
+
+/** Sprites for one 4x4 cell, facing right ('X' = dark pixel). */
+const CELL_SPRITES = {
+  head:     ['.XX.', '.X.X', '.XXX', '.XX.'],   // eye + snout
+  headOpen: ['.X.X', '.XX.', '.XX.', '.X.X'],   // jaws open: food straight ahead
+  body:     ['....', '.XXX', '.XXX', '....'],   // 3 on / 1 off along the body
+  bodyFat:  ['.XX.', '.XXX', '.XXX', '.XX.'],   // bulge after a meal
+  tail:     ['....', '..XX', '..XX', '....'],
+  food:     ['.X..', 'X.X.', '.X..', '....']
+};
+/** Bonus creatures, two cells (8x4 pixels) wide. */
+const BUG_SRC = [
+  ['.X.XX.X.', 'X.XXXX.X', '.XXXXXX.', 'X.X..X.X'],   // beetle
+  ['.XXXX..X', 'X.XXXXX.', 'XXXXXXX.', '.XXXX..X'],   // fish
+  ['XX....XX', 'XXX..XXX', '.XXXXXX.', 'XX....XX'],   // moth
+  ['.XX.....', 'X.XXXXX.', 'XXXXXXXX', '.X..X..X']    // mouse
+];
+const PAUSE_SRC = ['X.X', 'X.X', 'X.X', 'X.X', 'X.X'];
+
+const SPR = {};       // SPR.head[dir] etc.
+let BUG_SPR = [];
+let PAUSE_SPR = null;
+
+function bitsFromRows(rows) {
+  const h = rows.length, w = rows[0].length, bits = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) bits[y * w + x] = rows[y][x] === 'X' ? 1 : 0;
+  return { w: w, h: h, bits: bits };
+}
+/** Rotate/mirror a square sprite that faces right so it faces dir. */
+function orientSprite(rows, dir) {
+  const n = rows.length, bits = new Uint8Array(n * n);
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      if (rows[y][x] !== 'X') continue;
+      let nx = x, ny = y;
+      if (dir === DIR_LEFT) { nx = n - 1 - x; }
+      else if (dir === DIR_DOWN) { nx = n - 1 - y; ny = x; }
+      else if (dir === DIR_UP) { nx = y; ny = n - 1 - x; }
+      bits[ny * n + nx] = 1;
+    }
+  }
+  return { w: n, h: n, bits: bits };
+}
+function buildPixelAssets() {
+  for (const ch in FONT_SRC) {
+    const rows = FONT_SRC[ch].split('|');
+    GLYPHS[ch.charCodeAt(0)] = bitsFromRows(rows);
+  }
+  for (const name in CELL_SPRITES) {
+    SPR[name] = [0, 1, 2, 3].map(function (d) { return orientSprite(CELL_SPRITES[name], d); });
+  }
+  BUG_SPR = BUG_SRC.map(bitsFromRows);
+  PAUSE_SPR = bitsFromRows(PAUSE_SRC);
+}
+
+/* Shared instructions, wrapped by each renderer to its own width. */
+const HELP_TEXT = [
+  'Eat food to grow. Each food is worth as many points as the speed level.',
+  'After every 5 foods a bonus bug appears for a short time. The sooner you eat it, the bigger the bonus.',
+  'Hitting a wall or your own body ends the game: there are no lives.',
+  'With no maze the snake wraps around the edges. Gaps in a maze border wrap around too.',
+  'Move: arrow keys, WASD (ZQSD on AZERTY) or 2 4 6 8. Pause: Space or P. Confirm: Enter or 5. Back: Esc. Sound: M. Display: V, on the title and menu screens only.',
+  'Touch: swipe to steer, tap to choose, tap the pause button to pause.'
+];
+
+/* =====================================================================
+   8. NOKIA RENDERER
+   An 84x48 1-bit framebuffer, shown through a tiny LCD model (pixels
+   switch with a short response time: very light ghosting), then
+   integer-scaled with nearest-neighbour and letterboxed.
+   Layout: score bar y 0-4, frame y 6-47, playfield 80x40 at (2, 7).
+   ===================================================================== */
+const LCD_W = 84, LCD_H = 48;
+const LCD_LIGHT = [0xC7, 0xF0, 0xD8];   // background
+const LCD_DARK = [0x43, 0x52, 0x3D];    // pixels
+const LCD_LETTERBOX = '#141912';
+const LCD_ON_MS = 16, LCD_OFF_MS = 45;  // pixel response (ghosting), keep subtle
+const NK_FX = 2, NK_FY = 7, NK_CELL = 4;
+const NK_MENU_TOP = 8, NK_MENU_ROWS = 5, NK_ROW_H = 8;
+
+const HIT_NONE = -1, HIT_PAUSE = -2;
+
+class NokiaRenderer {
+  constructor(canvas) {
+    this.id = 'NOKIA';
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.fb = new Uint8Array(LCD_W * LCD_H);
+    this.lum = new Float32Array(LCD_W * LCD_H);
+    this.lcd = document.createElement('canvas');
+    this.lcd.width = LCD_W; this.lcd.height = LCD_H;
+    this.lctx = this.lcd.getContext('2d');
+    this.img = this.lctx.createImageData(LCD_W, LCD_H);
+    this.scale = 1; this.offX = 0; this.offY = 0; this.dpr = 1;
+    this.t = 0; this.dt = 0; this.deathT = 0;
+    this.menuFirst = 0;
+    this.helpLines = null;
+    this.scoreV = -1; this.scoreS = '0000';
+  }
+
+  /* --- interface: layout and timing ----------------------------------- */
+  resize() {
+    const dpr = window.devicePixelRatio || 1;
+    const cw = Math.max(1, Math.round(window.innerWidth * dpr));
+    const ch = Math.max(1, Math.round(window.innerHeight * dpr));
+    this.canvas.width = cw; this.canvas.height = ch;
+    this.dpr = dpr;
+    // Integer scale in device pixels, with a little margin around the LCD.
+    this.scale = Math.max(1, Math.floor(Math.min(cw / (LCD_W + 6), ch / (LCD_H + 6))));
+    this.offX = Math.floor((cw - LCD_W * this.scale) / 2);
+    this.offY = Math.floor((ch - LCD_H * this.scale) / 2);
+    this.lum.fill(0);
+  }
+  update(dt) { this.dt = dt; this.t += dt; this.deathT += dt; }
+
+  /* --- framebuffer primitives ----------------------------------------- */
+  pset(x, y, v) { if (x >= 0 && y >= 0 && x < LCD_W && y < LCD_H) this.fb[y * LCD_W + x] = v; }
+  rect(x, y, w, h, v) { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) this.pset(i, j, v); }
+  hline(x0, x1, y, v) { for (let x = x0; x <= x1; x++) this.pset(x, y, v); }
+  vline(x, y0, y1, v) { for (let y = y0; y <= y1; y++) this.pset(x, y, v); }
+  blit(s, x, y, v) {
+    for (let j = 0; j < s.h; j++) for (let i = 0; i < s.w; i++) if (s.bits[j * s.w + i]) this.pset(x + i, y + j, v);
+  }
+  glyph(code) {
+    if (code >= 97 && code <= 122) code -= 32;      // lower case drawn as upper case
+    return (code < 256 && GLYPHS[code]) || GLYPHS[63];
+  }
+  textW(str, scale) {
+    scale = scale || 1;
+    let w = 0;
+    for (let i = 0; i < str.length; i++) w += (this.glyph(str.charCodeAt(i)).w + 1) * scale;
+    return Math.max(0, w - scale);
+  }
+  text(str, x, y, v, scale) {
+    scale = scale || 1;
+    let cx = x;
+    for (let i = 0; i < str.length; i++) {
+      const g = this.glyph(str.charCodeAt(i));
+      for (let gy = 0; gy < 5; gy++) {
+        for (let gx = 0; gx < g.w; gx++) {
+          if (!g.bits[gy * g.w + gx]) continue;
+          if (scale === 1) this.pset(cx + gx, y + gy, v);
+          else this.rect(cx + gx * scale, y + gy * scale, scale, scale, v);
+        }
+      }
+      cx += (g.w + 1) * scale;
+    }
+  }
+  textC(str, cx, y, v, scale) { this.text(str, Math.round(cx - this.textW(str, scale) / 2), y, v, scale); }
+  textR(str, rx, y, v) { this.text(str, rx - this.textW(str) + 1, y, v); }
+  blink(hz) { return Math.floor(this.t * hz) % 2 === 0; }
+  wrap(paragraphs, width) {
+    const lines = [];
+    for (let p = 0; p < paragraphs.length; p++) {
+      const words = paragraphs[p].toUpperCase().split(' ');
+      let line = '';
+      for (let i = 0; i < words.length; i++) {
+        const tryLine = line ? line + ' ' + words[i] : words[i];
+        if (this.textW(tryLine) > width && line) { lines.push(line); line = words[i]; }
+        else line = tryLine;
+      }
+      if (line) lines.push(line);
+      if (p < paragraphs.length - 1) lines.push('');
+    }
+    return lines;
+  }
+
+  /** LCD model + upscale to the real canvas. */
+  present() {
+    const fb = this.fb, lum = this.lum, d = this.img.data, ms = this.dt * 1000;
+    const kOn = ms > 0 ? 1 - Math.exp(-ms / LCD_ON_MS) : 1;
+    const kOff = ms > 0 ? 1 - Math.exp(-ms / LCD_OFF_MS) : 1;
+    const lr = LCD_LIGHT[0], lg = LCD_LIGHT[1], lb = LCD_LIGHT[2];
+    const dr = LCD_DARK[0] - lr, dg = LCD_DARK[1] - lg, db = LCD_DARK[2] - lb;
+    for (let i = 0, j = 0; i < fb.length; i++, j += 4) {
+      const target = fb[i];
+      let v = lum[i];
+      v += (target - v) * (target > v ? kOn : kOff);
+      if (v < 0.004) v = 0; else if (v > 0.996) v = 1;
+      lum[i] = v;
+      d[j] = lr + dr * v; d[j + 1] = lg + dg * v; d[j + 2] = lb + db * v; d[j + 3] = 255;
+    }
+    this.lctx.putImageData(this.img, 0, 0);
+    const c = this.ctx;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.shadowBlur = 0;
+    c.fillStyle = LCD_LETTERBOX;
+    c.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    c.imageSmoothingEnabled = false;
+    c.drawImage(this.lcd, this.offX, this.offY, LCD_W * this.scale, LCD_H * this.scale);
+  }
+
+  /* --- game field ------------------------------------------------------ */
+  drawField(g, snakeVisible, showPause) {
+    this.fb.fill(0);
+    // Status bar: 4-digit score left, bug icon + countdown right.
+    if (g.score !== this.scoreV) { this.scoreV = g.score; this.scoreS = pad4(g.score); }
+    this.text(this.scoreS, 1, 0, 1);
+    if (showPause) this.blit(PAUSE_SPR, 40, 0, 1);
+    const b = g.bug;
+    if (b.active) {
+      const cd = String(b.left < 10 ? '0' + b.left : b.left);
+      const w = this.textW(cd);
+      this.text(cd, 83 - w, 0, 1);
+      this.blit(BUG_SPR[b.kind], 83 - w - 10, 0, 1);
+    }
+    // Frame (its top edge is the 1-pixel separator line).
+    this.hline(1, 82, 6, 1); this.hline(1, 82, 47, 1);
+    this.vline(1, 6, 47, 1); this.vline(82, 6, 47, 1);
+    // Walls.
+    const C = g.cols, R = g.rows, W = g.walls;
+    for (let y = 0; y < R; y++) for (let x = 0; x < C; x++) {
+      if (W[y * C + x]) this.rect(NK_FX + x * NK_CELL, NK_FY + y * NK_CELL, NK_CELL, NK_CELL, 1);
+    }
+    // Food and bug (the bug blinks in its last quarter).
+    if (g.foodX >= 0) this.blit(SPR.food[0], NK_FX + g.foodX * NK_CELL, NK_FY + g.foodY * NK_CELL, 1);
+    if (b.active && !(b.left <= b.life / 4 && !this.blink(8))) {
+      this.blit(BUG_SPR[b.kind], NK_FX + b.x * NK_CELL, NK_FY + b.y * NK_CELL, 1);
+    }
+    if (snakeVisible) this.drawSnake(g);
+  }
+  drawSnake(g) {
+    const len = g.len, C = g.cols, R = g.rows, open = g.foodAhead();
+    for (let k = 0; k < len; k++) {
+      const x = g.segX(k), y = g.segY(k);
+      let spr;
+      if (k === 0) {
+        spr = (open ? SPR.headOpen : SPR.head)[g.headDir()];
+      } else {
+        // Each segment points at its neighbour towards the head (wrap-aware).
+        const d = dirFromDelta(wrapDelta(g.segX(k - 1) - x, C), wrapDelta(g.segY(k - 1) - y, R));
+        spr = k === len - 1 ? SPR.tail[d] : (g.segFed(k) ? SPR.bodyFat[d] : SPR.body[d]);
+      }
+      this.blit(spr, NK_FX + x * NK_CELL, NK_FY + y * NK_CELL, 1);
+    }
+  }
+
+  /* --- interface: screens ---------------------------------------------- */
+  drawTitle(app) {
+    this.fb.fill(0);
+    this.textC('SNAKE', 42, 3, 1, 2);
+    // A little snake crawls by and eats a dot.
+    const step = Math.floor(this.t / 0.14) % 34, head = step - 2, len = 8, foodCell = 14;
+    const eaten = head >= foodCell;
+    if (!eaten) this.blit(SPR.food[0], NK_FX + foodCell * NK_CELL, 20, 1);
+    for (let k = 0; k < len; k++) {
+      const cell = head - k;
+      if (cell < -1 || cell > 21) continue;
+      let spr;
+      if (k === 0) spr = (head === foodCell - 1 ? SPR.headOpen : SPR.head)[DIR_RIGHT];
+      else if (k === len - 1) spr = SPR.tail[DIR_RIGHT];
+      else spr = (eaten && head - foodCell === k ? SPR.bodyFat : SPR.body)[DIR_RIGHT];
+      this.blit(spr, NK_FX + cell * NK_CELL, 20, 1);
+    }
+    if (this.blink(2)) this.textC(app.touch ? 'TAP TO START' : 'PRESS 5 / ENTER', 42, 31, 1);
+    this.textC('V:NEON  M:SOUND ' + (Sound.on ? 'ON' : 'OFF'), 42, 40, 1);
+    this.present();
+  }
+
+  drawMenu(app) {
+    this.fb.fill(0);
+    this.textC('SNAKE', 42, 1, 1);
+    const items = app.menu, n = items.length;
+    if (app.menuIndex < this.menuFirst) this.menuFirst = app.menuIndex;
+    if (app.menuIndex >= this.menuFirst + NK_MENU_ROWS) this.menuFirst = app.menuIndex - NK_MENU_ROWS + 1;
+    this.menuFirst = clamp(this.menuFirst, 0, Math.max(0, n - NK_MENU_ROWS));
+    for (let r = 0; r < NK_MENU_ROWS; r++) {
+      const i = this.menuFirst + r;
+      if (i >= n) break;
+      const y = NK_MENU_TOP + r * NK_ROW_H, sel = i === app.menuIndex, v = sel ? 0 : 1;
+      if (sel) this.rect(0, y, 80, 7, 1);                   // inverted highlight bar
+      this.text(items[i].label, 2, y + 1, v);
+      if (items[i].value) this.textR(items[i].value, 78, y + 1, v);
+    }
+    // Scrollbar.
+    for (let y = NK_MENU_TOP; y < 47; y += 2) this.pset(82, y, 1);
+    const track = 47 - NK_MENU_TOP, th = Math.max(4, Math.floor(track * NK_MENU_ROWS / n));
+    const ty = NK_MENU_TOP + Math.floor((track - th) * this.menuFirst / Math.max(1, n - NK_MENU_ROWS));
+    this.rect(81, ty, 3, th, 1);
+    this.present();
+  }
+
+  drawInfo(app) {
+    this.fb.fill(0);
+    if (app.info === 'help') {
+      if (!this.helpLines) this.helpLines = this.wrap(HELP_TEXT, 78);
+      const lines = this.helpLines, vis = 6;
+      app.infoScroll = clamp(app.infoScroll, 0, Math.max(0, lines.length - vis));
+      this.rect(0, 0, 84, 7, 1);
+      this.textC('INSTRUCTIONS', 42, 1, 0);
+      for (let i = 0; i < vis; i++) {
+        const line = lines[app.infoScroll + i];
+        if (line) this.text(line, 1, 8 + i * 7, 1);
+      }
+      const n = lines.length, track = 40, th = Math.max(3, Math.floor(track * vis / n));
+      const ty = 8 + Math.floor((track - th) * app.infoScroll / Math.max(1, n - vis));
+      this.rect(82, ty, 2, th, 1);
+    } else {
+      this.rect(0, 0, 84, 7, 1);
+      this.textC('TOP SCORE', 42, 1, 0);
+      this.textC('LEVEL ' + app.level + '  ' + mazeName(app.maze), 42, 11, 1);
+      this.textC(pad4(Store.getTop('NOKIA', app.level, app.maze)), 42, 21, 1, 2);
+      this.textC('5: BACK', 42, 40, 1);
+    }
+    this.present();
+  }
+
+  drawGame(g, alpha, app) { this.drawField(g, true, true); this.present(); }
+
+  drawPause(g, alpha, app) {
+    this.drawField(g, true, false);
+    this.rect(12, 15, 60, 20, 0);
+    this.hline(12, 71, 15, 1); this.hline(12, 71, 34, 1);
+    this.vline(12, 15, 34, 1); this.vline(71, 15, 34, 1);
+    this.textC('PAUSED', 42, 18, 1);
+    this.textC('5:GO  ESC:MENU', 42, 27, 1);
+    this.present();
+  }
+
+  drawDying(g, app) {
+    // Classic: the snake blinks where it crashed.
+    this.drawField(g, Math.floor(this.deathT * 6) % 2 === 1, false);
+    this.present();
+  }
+
+  drawGameOver(app) {
+    this.fb.fill(0);
+    this.textC(app.won ? 'YOU WIN' : 'GAME OVER', 42, 1, 1, 2);
+    this.textC('SCORE ' + pad4(app.finalScore), 42, 15, 1);
+    if (app.newTop) { if (this.blink(3)) this.textC('NEW TOP SCORE!', 42, 23, 1); }
+    else this.textC('TOP ' + pad4(app.prevTop), 42, 23, 1);
+    this.textC('LEVEL ' + app.level + '  ' + mazeName(app.maze), 42, 31, 1);
+    if (this.blink(2)) this.textC(app.touch ? 'TAP: MENU' : '5: MENU', 42, 41, 1);
+    this.present();
+  }
+
+  /* --- interface: events (sober on purpose: no effects) ---------------- */
+  onEat() {}
+  onBonus() {}
+  onBugSpawn() {}
+  onDeath() { this.deathT = 0; }
+  onLevelStart() { this.deathT = 0; }
+
+  /* --- interface: touch hit test --------------------------------------- */
+  hitTest(cx, cy, app) {
+    const lx = (cx * this.dpr - this.offX) / this.scale, ly = (cy * this.dpr - this.offY) / this.scale;
+    if (app.screen === 'playing') return (ly < 9 && lx >= 24 && lx <= 60) ? HIT_PAUSE : HIT_NONE;
+    if (app.screen === 'menu') {
+      if (lx < 0 || lx >= LCD_W || ly < NK_MENU_TOP || ly >= LCD_H) return HIT_NONE;
+      const r = Math.floor((ly - NK_MENU_TOP) / NK_ROW_H), i = this.menuFirst + r;
+      return (r >= 0 && r < NK_MENU_ROWS && i < app.menu.length) ? i : HIT_NONE;
+    }
+    return HIT_NONE;
+  }
+}
+
+/* =====================================================================
+   9. NEON RENDERER
+   Full window, devicePixelRatio-aware. Background and maze walls are
+   pre-rendered on resize; the snake, food, bug and effects are drawn
+   every frame with glow (shadowBlur) and additive blending. Particles
+   live in fixed typed arrays: nothing is allocated per frame.
+   ===================================================================== */
+const C_MAGENTA = '#ff4fd8', C_CYAN = '#2ef2ff', C_YELLOW = '#ffe600', C_GREEN = '#7dff6a';
+const C_ORANGE = '#ffa53a', C_RED = '#ff3b5c', C_BLUE = '#2b3bff', C_BLUE2 = '#5a6bff', C_TEXT = '#e8e4ff';
+const FONT_STACK = 'system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+const NEON_MAX_PARTICLES = 500;
+const NEON_SNAKE_BANDS = 12;            // colour bands from head to tail
+const NEON_INTRO_S = 1.8;               // "LEVEL x · MAZE y" banner
+// Particle colour indexes (glow sprites are built for each).
+const P_YELLOW = 0, P_ORANGE = 1, P_MAGENTA = 2, P_CYAN = 3, P_GREEN = 4, P_RED = 5, P_WHITE = 6;
+const P_COLORS = [C_YELLOW, C_ORANGE, C_MAGENTA, C_CYAN, C_GREEN, C_RED, '#ffffff', C_BLUE2];
+const EAT_COLS = [P_YELLOW, P_ORANGE, P_YELLOW, P_WHITE];
+const BONUS_COLS = [P_MAGENTA, P_ORANGE, P_YELLOW, P_WHITE, P_MAGENTA];
+const DEATH_COLS = [P_RED, P_MAGENTA, P_ORANGE, P_WHITE];
+const BODY_COLS = [P_CYAN, P_GREEN, P_CYAN, P_WHITE];
+
+function hexRgb(hex) { const n = parseInt(hex.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function rgba(rgb, a) { return 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + a + ')'; }
+function makeGlowDot(hex) {
+  const s = 32, cv = document.createElement('canvas');
+  cv.width = s; cv.height = s;
+  const c = cv.getContext('2d'), rgb = hexRgb(hex), g = c.createRadialGradient(16, 16, 0, 16, 16, 16);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.18, rgba(rgb, 1));
+  g.addColorStop(0.45, rgba(rgb, 0.35));
+  g.addColorStop(1, rgba(rgb, 0));
+  c.fillStyle = g; c.fillRect(0, 0, s, s);
+  return cv;
+}
+
+/**
+ * Outline of one wall cell, inset by i, with rounded convex corners (r)
+ * and arcs at concave corners, so neighbouring cells join into tubes.
+ * Cells outside the grid count as empty: border walls get a full tube.
+ */
+function outlineCell(p, isW, x, y, s, i, r) {
+  const x0 = x * s, y0 = y * s, x1 = x0 + s, y1 = y0 + s, PI = Math.PI;
+  const U = !isW(x, y - 1), D = !isW(x, y + 1), L = !isW(x - 1, y), Rt = !isW(x + 1, y);
+  if (U) { p.moveTo(L ? x0 + i + r : x0, y0 + i); p.lineTo(Rt ? x1 - i - r : x1, y0 + i); }
+  if (D) { p.moveTo(L ? x0 + i + r : x0, y1 - i); p.lineTo(Rt ? x1 - i - r : x1, y1 - i); }
+  if (L) { p.moveTo(x0 + i, U ? y0 + i + r : y0); p.lineTo(x0 + i, D ? y1 - i - r : y1); }
+  if (Rt) { p.moveTo(x1 - i, U ? y0 + i + r : y0); p.lineTo(x1 - i, D ? y1 - i - r : y1); }
+  if (U && L) { p.moveTo(x0 + i, y0 + i + r); p.arc(x0 + i + r, y0 + i + r, r, PI, 1.5 * PI); }
+  if (U && Rt) { p.moveTo(x1 - i - r, y0 + i); p.arc(x1 - i - r, y0 + i + r, r, 1.5 * PI, 2 * PI); }
+  if (D && Rt) { p.moveTo(x1 - i, y1 - i - r); p.arc(x1 - i - r, y1 - i - r, r, 0, 0.5 * PI); }
+  if (D && L) { p.moveTo(x0 + i + r, y1 - i); p.arc(x0 + i + r, y1 - i - r, r, 0.5 * PI, PI); }
+  if (!U && !L && !isW(x - 1, y - 1)) { p.moveTo(x0 + i, y0); p.arc(x0, y0, i, 0, 0.5 * PI); }
+  if (!U && !Rt && !isW(x + 1, y - 1)) { p.moveTo(x1, y0 + i); p.arc(x1, y0, i, 0.5 * PI, PI); }
+  if (!D && !Rt && !isW(x + 1, y + 1)) { p.moveTo(x1 - i, y1); p.arc(x1, y1, i, PI, 1.5 * PI); }
+  if (!D && !L && !isW(x - 1, y + 1)) { p.moveTo(x0, y1 - i); p.arc(x0, y1, i, 1.5 * PI, 2 * PI); }
+}
+
+class NeonRenderer {
+  constructor(canvas) {
+    this.id = 'NEON';
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.cfg = MODES.NEON;
+    this.W = 1; this.H = 1; this.dpr = 1; this.TS = 10;
+    this.ox = 0; this.oy = 0; this.bw = 0; this.bh = 0; this.bx = 0; this.by = 0;
+    this.hudTop = 50; this.hudBot = 40;
+    this.pauseBtn = { x: 0, y: 0, r: 10 };
+    this.bgCv = document.createElement('canvas');
+    this.wallCv = document.createElement('canvas');
+    this.wallKey = -1; this.wallPad = 0;
+    this.t = 0;
+    // Snake polyline scratch (cell units, unwrapped) and the title demo.
+    const cap = this.cfg.COLS * this.cfg.ROWS + 4;
+    this.ptX = new Float32Array(cap); this.ptY = new Float32Array(cap);
+    this.demoX = new Float32Array(24); this.demoY = new Float32Array(24);
+    // Particles, structure of arrays, board-relative cell units.
+    this.pn = 0;
+    this.px = new Float32Array(NEON_MAX_PARTICLES); this.py = new Float32Array(NEON_MAX_PARTICLES);
+    this.pvx = new Float32Array(NEON_MAX_PARTICLES); this.pvy = new Float32Array(NEON_MAX_PARTICLES);
+    this.pl = new Float32Array(NEON_MAX_PARTICLES); this.pm = new Float32Array(NEON_MAX_PARTICLES);
+    this.ps = new Float32Array(NEON_MAX_PARTICLES); this.pc = new Uint8Array(NEON_MAX_PARTICLES);
+    this.dots = P_COLORS.map(makeGlowDot);
+    // Floating "+N" texts, fixed pool.
+    this.floats = [];
+    for (let i = 0; i < 10; i++) this.floats.push({ life: 0, max: 1, x: 0, y: 0, str: '', color: '#fff', size: 1 });
+    // Body colours: bright cyan at the head fading to a dimmer green tail.
+    this.bandColors = [];
+    const a = hexRgb(C_CYAN), b = hexRgb(C_GREEN);
+    for (let i = 0; i < NEON_SNAKE_BANDS; i++) {
+      const t = i / (NEON_SNAKE_BANDS - 1), k = 1 - 0.38 * t;
+      this.bandColors.push('rgb(' + Math.round(lerp(a[0], b[0], t) * k) + ',' + Math.round(lerp(a[1], b[1], t) * k) + ',' + Math.round(lerp(a[2], b[2], t) * k) + ')');
+    }
+    this.fontCache = {};
+    this.numV = [NaN, NaN, NaN, NaN, NaN, NaN]; this.numS = ['', '', '', '', '', ''];
+    this.shake = 0; this.flash = 0; this.introT = 0; this.introStr = '';
+    this.deathT = -1; this.dissolved = 0;
+    this.itemY0 = new Float32Array(16); this.itemY1 = new Float32Array(16);
+    this.helpLines = null; this.helpKey = '';
+    this.lenLabelW = -1;
+  }
+
+  /* --- interface: layout ----------------------------------------------- */
+  resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = window.innerWidth, H = window.innerHeight, C = this.cfg.COLS, R = this.cfg.ROWS;
+    this.dpr = dpr; this.W = W; this.H = H;
+    this.canvas.width = Math.max(1, Math.round(W * dpr));
+    this.canvas.height = Math.max(1, Math.round(H * dpr));
+    this.hudTop = clamp(H * 0.085, 46, 84);
+    this.hudBot = clamp(H * 0.075, 40, 70);
+    const availW = W - 24, availH = H - this.hudTop - this.hudBot - 16;
+    let ts = Math.max(6, Math.min(availW / C, availH / R));
+    ts = Math.floor(ts * dpr) / dpr;                        // whole device pixels per cell
+    this.TS = ts; this.bw = ts * C; this.bh = ts * R;
+    this.ox = Math.round((W - this.bw) / 2 * dpr) / dpr;
+    this.oy = Math.round((this.hudTop + 8 + (availH - this.bh) / 2) * dpr) / dpr;
+    this.bx = this.ox; this.by = this.oy;
+    const pr = this.hudTop * 0.28;
+    this.pauseBtn.r = pr; this.pauseBtn.x = W - pr - 12; this.pauseBtn.y = this.hudTop * 0.5;
+    this.buildBackground();
+    this.wallKey = -1;
+    this.helpLines = null;
+    this.lenLabelW = -1;
+  }
+  buildBackground() {
+    const cv = this.bgCv, W = this.W, H = this.H;
+    cv.width = this.canvas.width; cv.height = this.canvas.height;
+    const c = cv.getContext('2d');
+    c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    const g = c.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.75);
+    g.addColorStop(0, '#120a2a'); g.addColorStop(0.55, '#07041a'); g.addColorStop(1, '#05020d');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    const v = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.8);
+    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.62)');
+    c.fillStyle = v; c.fillRect(0, 0, W, H);
+  }
+  /** Pre-render one maze: dotted grid hint + double neon tubes. */
+  ensureWalls(mazeIndex) {
+    if (this.wallKey === mazeIndex) return;
+    const cfg = this.cfg, C = cfg.COLS, R = cfg.ROWS, walls = cfg.compiled[mazeIndex].walls;
+    const TS = this.TS, dpr = this.dpr, pad = Math.ceil(TS * 1.5);
+    const cv = this.wallCv;
+    cv.width = Math.ceil((this.bw + pad * 2) * dpr); cv.height = Math.ceil((this.bh + pad * 2) * dpr);
+    const c = cv.getContext('2d');
+    c.setTransform(dpr, 0, 0, dpr, pad * dpr, pad * dpr);
+    const isW = function (x, y) { return x >= 0 && y >= 0 && x < C && y < R && walls[y * C + x] === 1; };
+    // Faint frame showing where the playfield wraps.
+    c.strokeStyle = 'rgba(90,107,255,0.22)'; c.lineWidth = 1;
+    if (c.setLineDash) c.setLineDash([TS * 0.25, TS * 0.5]);
+    c.strokeRect(0.5, 0.5, this.bw - 1, this.bh - 1);
+    if (c.setLineDash) c.setLineDash([]);
+    // Dotted grid hint on free cells.
+    c.fillStyle = 'rgba(150,130,255,0.14)';
+    const ds = Math.max(1, TS * 0.07);
+    for (let y = 0; y < R; y++) for (let x = 0; x < C; x++) {
+      if (!walls[y * C + x]) c.fillRect((x + 0.5) * TS - ds / 2, (y + 0.5) * TS - ds / 2, ds, ds);
+    }
+    // Very faint body inside the tubes.
+    c.fillStyle = 'rgba(43,59,255,0.07)';
+    for (let y = 0; y < R; y++) for (let x = 0; x < C; x++) if (walls[y * C + x]) c.fillRect(x * TS, y * TS, TS, TS);
+    const outer = new Path2D(), inner = new Path2D();
+    for (let y = 0; y < R; y++) for (let x = 0; x < C; x++) {
+      if (!walls[y * C + x]) continue;
+      outlineCell(outer, isW, x, y, TS, TS * 0.14, TS * 0.24);
+      outlineCell(inner, isW, x, y, TS, TS * 0.36, TS * 0.07);
+    }
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    c.globalCompositeOperation = 'lighter';
+    c.strokeStyle = C_BLUE; c.shadowColor = C_BLUE; c.shadowBlur = TS * 0.9 * dpr;
+    c.lineWidth = Math.max(1.2, TS * 0.09);
+    c.stroke(outer); c.stroke(outer);
+    c.strokeStyle = C_BLUE2; c.shadowColor = C_BLUE2; c.shadowBlur = TS * 0.55 * dpr;
+    c.lineWidth = Math.max(1, TS * 0.06);
+    c.stroke(inner);
+    c.shadowBlur = 0;
+    c.strokeStyle = 'rgba(205,212,255,0.8)'; c.lineWidth = Math.max(0.6, TS * 0.028);
+    c.stroke(outer); c.stroke(inner);
+    c.globalCompositeOperation = 'source-over';
+    this.wallPad = pad; this.wallKey = mazeIndex;
+  }
+
+  /* --- interface: timing (cosmetic only) -------------------------------- */
+  update(dt, running) {
+    this.t += dt;
+    if (!running) return;                       // effects freeze while paused
+    if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 2.2);
+    if (this.flash > 0) this.flash = Math.max(0, this.flash - dt * 3);
+    if (this.introT > 0) this.introT -= dt;
+    if (this.deathT >= 0) this.deathT += dt;
+    const drag = Math.exp(-dt * 2.6);
+    let i = 0;
+    while (i < this.pn) {
+      this.pl[i] -= dt;
+      if (this.pl[i] <= 0) {                     // swap-remove
+        const j = --this.pn;
+        this.px[i] = this.px[j]; this.py[i] = this.py[j]; this.pvx[i] = this.pvx[j]; this.pvy[i] = this.pvy[j];
+        this.pl[i] = this.pl[j]; this.pm[i] = this.pm[j]; this.ps[i] = this.ps[j]; this.pc[i] = this.pc[j];
+        continue;
+      }
+      this.pvx[i] *= drag; this.pvy[i] = this.pvy[i] * drag + 1.5 * dt;
+      this.px[i] += this.pvx[i] * dt; this.py[i] += this.pvy[i] * dt;
+      i++;
+    }
+    for (let k = 0; k < this.floats.length; k++) {
+      const f = this.floats[k];
+      if (f.life > 0) { f.life -= dt; f.y -= dt * 1.1; }
+    }
+  }
+
+  /* --- small helpers --------------------------------------------------- */
+  font(size, weight) {
+    const s = Math.round(size * 2) / 2, key = weight * 1000 + s;
+    let f = this.fontCache[key];
+    if (!f) { f = weight + ' ' + s + 'px ' + FONT_STACK; this.fontCache[key] = f; }
+    return f;
+  }
+  text(str, x, y, size, color, align, blur, weight, glow) {
+    const c = this.ctx;
+    c.font = this.font(size, weight || 800);
+    c.textAlign = align || 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = color;
+    if (blur > 0) { c.shadowColor = glow || color; c.shadowBlur = blur * this.dpr; }
+    c.fillText(str, x, y);
+    if (blur > 0) c.shadowBlur = 0;
+  }
+  measure(str, size, weight) { this.ctx.font = this.font(size, weight || 800); return this.ctx.measureText(str).width; }
+  /** Cached number-to-string per HUD slot (no string building per frame). */
+  num(slot, v, prefix) {
+    if (this.numV[slot] !== v) { this.numV[slot] = v; this.numS[slot] = (prefix || '') + v; }
+    return this.numS[slot];
+  }
+  uiSize() { return clamp(Math.min(this.W / 30, this.H / 32), 10, 22); }
+  blink(hz) { return Math.floor(this.t * hz) % 2 === 0; }
+  dim(a) {
+    const c = this.ctx;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalAlpha = a; c.fillStyle = '#04020e';
+    c.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    c.globalAlpha = 1;
+  }
+  resetCtx() {
+    const c = this.ctx;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.shadowBlur = 0;
+    c.imageSmoothingEnabled = true;
+  }
+  /** Background + maze walls (optionally dimmed), board origin with shake. */
+  drawBackdrop(mazeIndex, wallAlpha, sx, sy) {
+    const c = this.ctx, dpr = this.dpr;
+    this.resetCtx();
+    c.drawImage(this.bgCv, 0, 0);
+    this.bx = this.ox + (sx || 0); this.by = this.oy + (sy || 0);
+    this.ensureWalls(mazeIndex);
+    c.globalAlpha = wallAlpha;
+    c.drawImage(this.wallCv, Math.round((this.bx - this.wallPad) * dpr), Math.round((this.by - this.wallPad) * dpr));
+    c.globalAlpha = 1;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  /* --- particles and floating texts ------------------------------------ */
+  spawn(x, y, vx, vy, life, size, col) {
+    if (this.pn >= NEON_MAX_PARTICLES) return;
+    const i = this.pn++;
+    this.px[i] = x; this.py[i] = y; this.pvx[i] = vx; this.pvy[i] = vy;
+    this.pl[i] = life; this.pm[i] = life; this.ps[i] = size; this.pc[i] = col;
+  }
+  burst(x, y, count, vMin, vMax, lMin, lMax, size, cols) {
+    for (let k = 0; k < count; k++) {
+      const a = Math.random() * TAU, v = lerp(vMin, vMax, Math.random());
+      this.spawn(x, y, Math.cos(a) * v, Math.sin(a) * v, lerp(lMin, lMax, Math.random()),
+        size * (0.6 + Math.random() * 0.8), cols[(Math.random() * cols.length) | 0]);
+    }
+  }
+  floatText(x, y, str, color, size) {
+    let f = this.floats[0];
+    for (let k = 0; k < this.floats.length; k++) { if (this.floats[k].life <= 0) { f = this.floats[k]; break; } }
+    f.x = x; f.y = y; f.str = str; f.color = color; f.size = size; f.life = f.max = 0.9;
+  }
+  drawParticles() {
+    if (this.pn === 0) return;
+    const c = this.ctx, TS = this.TS;
+    c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    c.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < this.pn; i++) {
+      const a = this.pl[i] / this.pm[i], s = this.ps[i] * TS * (0.45 + 0.55 * a);
+      c.globalAlpha = a;
+      c.drawImage(this.dots[this.pc[i]], this.bx + this.px[i] * TS - s, this.by + this.py[i] * TS - s, s * 2, s * 2);
+    }
+    c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+  }
+  drawFloats() {
+    const c = this.ctx, TS = this.TS;
+    c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    for (let k = 0; k < this.floats.length; k++) {
+      const f = this.floats[k];
+      if (f.life <= 0) continue;
+      c.globalAlpha = clamp(f.life / f.max * 1.6, 0, 1);
+      this.text(f.str, this.bx + f.x * TS, this.by + f.y * TS, TS * 0.75 * f.size, f.color, 'center', TS * 0.5, 800);
+    }
+    c.globalAlpha = 1;
+  }
+
+  /* --- snake ------------------------------------------------------------ */
+  /**
+   * Fill ptX/ptY with the snake as an unwrapped polyline in cell units,
+   * interpolated between the previous and the current step by alpha:
+   * head moves from segment 1 towards segment 0, the tail end slides off
+   * the cell it just left. Coordinates may leave the grid when wrapping.
+   */
+  buildPoints(g, alpha) {
+    const X = this.ptX, Y = this.ptY, C = g.cols, R = g.rows, len = g.len;
+    let px = g.segX(1), py = g.segY(1), ux = px, uy = py, n = 0;
+    X[n] = px + wrapDelta(g.segX(0) - px, C) * alpha; Y[n] = py + wrapDelta(g.segY(0) - py, R) * alpha; n++;
+    X[n] = ux; Y[n] = uy; n++;
+    for (let k = 2; k < len; k++) {
+      const cx = g.segX(k), cy = g.segY(k);
+      ux += wrapDelta(cx - px, C); uy += wrapDelta(cy - py, R);
+      X[n] = ux; Y[n] = uy; n++;
+      px = cx; py = cy;
+    }
+    if (g.tailMoved && alpha < 1) {
+      const tx = ux + wrapDelta(g.prevTailX - px, C), ty = uy + wrapDelta(g.prevTailY - py, R);
+      X[n] = lerp(tx, ux, alpha); Y[n] = lerp(ty, uy, alpha); n++;
+    }
+    return n;
+  }
+  /**
+   * Draw a snake polyline (points a0..n-1) in "units" with origin (ox, oy)
+   * in CSS px. Used by the game (unit = cell) and by the title demo.
+   */
+  drawSnakeShape(X, Y, a0, n, unit, ox, oy, g, fade) {
+    const c = this.ctx, dpr = this.dpr, cnt = n - a0;
+    if (cnt < 1) return;
+    c.setTransform(dpr * unit, 0, 0, dpr * unit, dpr * ox, dpr * oy);
+    c.globalAlpha = fade;
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    const nb = this.bandColors.length;
+    if (cnt >= 2) {
+      const B = Math.min(NEON_SNAKE_BANDS, cnt - 1);
+      for (let b = 0; b < B; b++) {
+        const i0 = a0 + Math.floor(b * (cnt - 1) / B), i1 = a0 + Math.floor((b + 1) * (cnt - 1) / B);
+        const t = ((i0 + i1) * 0.5) / Math.max(1, n - 1);
+        const col = this.bandColors[Math.min(nb - 1, Math.round(t * (nb - 1)))];
+        c.beginPath(); c.moveTo(X[i0], Y[i0]);
+        for (let i = i0 + 1; i <= i1; i++) c.lineTo(X[i], Y[i]);
+        c.strokeStyle = col; c.shadowColor = col; c.shadowBlur = unit * 0.8 * dpr;
+        c.lineWidth = 0.62 - 0.24 * t;
+        c.stroke();
+      }
+      c.shadowBlur = 0;
+      // Bright core line (additive).
+      c.globalCompositeOperation = 'lighter';
+      c.beginPath(); c.moveTo(X[a0], Y[a0]);
+      for (let i = a0 + 1; i < n; i++) c.lineTo(X[i], Y[i]);
+      c.strokeStyle = 'rgba(255,255,255,0.32)'; c.lineWidth = 0.15;
+      c.stroke();
+      c.globalCompositeOperation = 'source-over';
+    }
+    // Meals travelling down the body.
+    if (g) {
+      c.globalCompositeOperation = 'lighter';
+      c.fillStyle = 'rgba(125,255,106,0.38)';
+      for (let k = Math.max(1, a0); k < Math.min(g.len, n); k++) {
+        if (!g.segFed(k)) continue;
+        c.beginPath(); c.arc(X[k], Y[k], 0.4, 0, TAU); c.fill();
+      }
+      c.globalCompositeOperation = 'source-over';
+    }
+    // Head with two eyes looking where it goes.
+    if (a0 === 0) {
+      let dx = cnt >= 2 ? X[0] - X[1] : 1, dy = cnt >= 2 ? Y[0] - Y[1] : 0;
+      const d = Math.sqrt(dx * dx + dy * dy);
+      if (d < 0.05) {
+        const hd = g ? g.headDir() : DIR_RIGHT;
+        dx = DX[hd]; dy = DY[hd];
+      } else { dx /= d; dy /= d; }
+      const hx = X[0], hy = Y[0];
+      c.fillStyle = '#b8fdff'; c.shadowColor = C_CYAN; c.shadowBlur = unit * 1.1 * dpr;
+      c.beginPath(); c.arc(hx, hy, 0.4, 0, TAU); c.fill();
+      c.shadowBlur = 0;
+      const pxp = -dy, pyp = dx;
+      for (let s = -1; s <= 1; s += 2) {
+        const ex = hx + dx * 0.12 + pxp * 0.19 * s, ey = hy + dy * 0.12 + pyp * 0.19 * s;
+        c.fillStyle = '#ffffff';
+        c.beginPath(); c.arc(ex, ey, 0.11, 0, TAU); c.fill();
+        c.fillStyle = '#07041a';
+        c.beginPath(); c.arc(ex + dx * 0.045, ey + dy * 0.045, 0.055, 0, TAU); c.fill();
+      }
+    }
+    c.globalAlpha = 1;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);       // back to CSS pixels for the caller
+  }
+  drawGameSnake(g, alpha) {
+    const X = this.ptX, Y = this.ptY, C = g.cols, R = g.rows, TS = this.TS;
+    const n = this.buildPoints(g, alpha);
+    let a0 = 0;
+    if (this.deathT >= 0) {
+      // Disintegrate from the head down, turning segments into sparks.
+      const p = clamp((this.deathT - 0.2) / 0.9, 0, 1);
+      a0 = Math.floor(n * p);
+      for (let i = this.dissolved; i < a0 && i < n; i++) {
+        const x = mod(X[i], C) + 0.5, y = mod(Y[i], R) + 0.5;
+        this.burst(x, y, 2, 0.5, 3, 0.4, 0.9, 0.5, BODY_COLS);
+      }
+      if (a0 > this.dissolved) this.dissolved = a0;
+      if (a0 >= n) return;
+    }
+    let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+    for (let i = a0; i < n; i++) {
+      if (X[i] < minX) minX = X[i]; if (X[i] > maxX) maxX = X[i];
+      if (Y[i] < minY) minY = Y[i]; if (Y[i] > maxY) maxY = Y[i];
+    }
+    const ox = this.bx + 0.5 * TS, oy = this.by + 0.5 * TS;
+    if (minX >= 0 && maxX <= C - 1 && minY >= 0 && maxY <= R - 1) {
+      this.drawSnakeShape(X, Y, a0, n, TS, ox, oy, g, 1);
+      return;
+    }
+    // Wrapping: draw shifted copies, clipped to the board, so the snake
+    // leaves through one edge and comes back through the opposite one.
+    const c = this.ctx;
+    c.save();
+    c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    c.beginPath(); c.rect(this.bx, this.by, this.bw, this.bh); c.clip();
+    const kx0 = Math.floor(-maxX / C) - 1, kx1 = Math.ceil((C - minX) / C);
+    const ky0 = Math.floor(-maxY / R) - 1, ky1 = Math.ceil((R - minY) / R);
+    for (let ky = ky0; ky <= ky1; ky++) {
+      if (maxY + ky * R < -1 || minY + ky * R > R) continue;
+      for (let kx = kx0; kx <= kx1; kx++) {
+        if (maxX + kx * C < -1 || minX + kx * C > C) continue;
+        this.drawSnakeShape(X, Y, a0, n, TS, ox + kx * this.bw, oy + ky * this.bh, g, 1);
+      }
+    }
+    c.restore();
+  }
+
+  /* --- food and bugs ---------------------------------------------------- */
+  drawFood(g) {
+    if (g.foodX < 0) return;
+    const c = this.ctx, TS = this.TS, dpr = this.dpr;
+    const x = this.bx + (g.foodX + 0.5) * TS, y = this.by + (g.foodY + 0.5) * TS;
+    const pulse = 1 + 0.14 * Math.sin(this.t * 6);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.globalCompositeOperation = 'lighter';
+    const s = TS * 1.15 * pulse;
+    c.drawImage(this.dots[P_YELLOW], x - s, y - s, s * 2, s * 2);
+    c.globalCompositeOperation = 'source-over';
+    c.fillStyle = '#fff7b8'; c.shadowColor = C_YELLOW; c.shadowBlur = TS * 0.9 * dpr;
+    c.beginPath(); c.arc(x, y, TS * 0.2 * pulse, 0, TAU); c.fill();
+    c.shadowBlur = 0;
+  }
+  drawBug(g) {
+    const b = g.bug;
+    if (!b.active) return;
+    const low = b.left <= b.life / 4;
+    if (low && !this.blink(8)) return;
+    const c = this.ctx, TS = this.TS, dpr = this.dpr, t = this.t;
+    const cx = this.bx + (b.x + 1) * TS, cy = this.by + (b.y + 0.5) * TS;
+    c.setTransform(dpr * TS, 0, 0, dpr * TS, dpr * cx, dpr * cy);   // unit = one cell
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    c.shadowBlur = TS * 0.7 * dpr;
+    const wig = Math.sin(t * 14) * 0.08;
+    if (b.kind === 0) {                               // beetle
+      c.strokeStyle = C_ORANGE; c.shadowColor = C_ORANGE; c.lineWidth = 0.07;
+      c.beginPath();
+      for (let i = -1; i <= 1; i++) {
+        const lx = i * 0.36, w = (i % 2 === 0 ? wig : -wig);
+        c.moveTo(lx, -0.1); c.lineTo(lx + w, -0.46);
+        c.moveTo(lx, 0.1); c.lineTo(lx - w, 0.46);
+      }
+      c.moveTo(0.72, -0.08); c.lineTo(0.95, -0.32 + wig);
+      c.moveTo(0.72, 0.08); c.lineTo(0.95, 0.32 - wig);
+      c.stroke();
+      c.fillStyle = C_MAGENTA; c.shadowColor = C_MAGENTA;
+      c.beginPath(); c.ellipse(-0.05, 0, 0.6, 0.3, 0, 0, TAU); c.fill();
+      c.fillStyle = C_ORANGE; c.shadowColor = C_ORANGE;
+      c.beginPath(); c.arc(0.64, 0, 0.16, 0, TAU); c.fill();
+    } else if (b.kind === 1) {                        // fish
+      const bob = Math.sin(t * 5) * 0.05, wag = Math.sin(t * 9) * 0.12;
+      c.fillStyle = C_MAGENTA; c.shadowColor = C_MAGENTA;
+      c.beginPath(); c.moveTo(-0.5, bob); c.lineTo(-0.95, -0.34 + wag); c.lineTo(-0.95, 0.34 + wag); c.closePath(); c.fill();
+      c.fillStyle = C_ORANGE; c.shadowColor = C_ORANGE;
+      c.beginPath(); c.ellipse(0.08, bob, 0.6, 0.32, 0, 0, TAU); c.fill();
+      c.shadowBlur = 0;
+      c.fillStyle = '#ffffff'; c.beginPath(); c.arc(0.42, bob - 0.06, 0.08, 0, TAU); c.fill();
+    } else if (b.kind === 2) {                        // moth
+      const flap = 0.35 + 0.65 * Math.abs(Math.sin(t * 7));
+      c.fillStyle = C_MAGENTA; c.shadowColor = C_MAGENTA;
+      c.beginPath(); c.ellipse(-0.42, -0.04, 0.4, 0.44 * flap, -0.3, 0, TAU); c.fill();
+      c.beginPath(); c.ellipse(0.42, -0.04, 0.4, 0.44 * flap, 0.3, 0, TAU); c.fill();
+      c.fillStyle = C_ORANGE; c.shadowColor = C_ORANGE;
+      c.beginPath(); c.ellipse(0, 0.02, 0.1, 0.42, 0, 0, TAU); c.fill();
+    } else {                                          // spider-mouse critter
+      c.strokeStyle = C_MAGENTA; c.shadowColor = C_MAGENTA; c.lineWidth = 0.06;
+      c.beginPath();
+      for (let i = 0; i < 4; i++) {
+        const lx = -0.5 + i * 0.3, w = (i % 2 ? wig : -wig);
+        c.moveTo(lx, 0); c.lineTo(lx - 0.12, -0.3 + w); c.lineTo(lx - 0.2, -0.48);
+        c.moveTo(lx, 0); c.lineTo(lx - 0.12, 0.3 - w); c.lineTo(lx - 0.2, 0.48);
+      }
+      c.stroke();
+      c.fillStyle = C_ORANGE; c.shadowColor = C_ORANGE;
+      c.beginPath(); c.arc(-0.3, 0, 0.27, 0, TAU); c.fill();
+      c.beginPath(); c.arc(0.3, 0, 0.22, 0, TAU); c.fill();
+      c.shadowBlur = 0;
+      c.fillStyle = '#ffffff';
+      c.beginPath(); c.arc(0.42, -0.08, 0.05, 0, TAU); c.arc(0.42, 0.08, 0.05, 0, TAU); c.fill();
+    }
+    c.shadowBlur = 0;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);       // back to CSS pixels for the caller
+  }
+
+  /* --- playfield and HUD ------------------------------------------------ */
+  drawPlayfield(g, alpha, app, showSnake) {
+    let sx = 0, sy = 0;
+    if (this.shake > 0) {
+      const a = this.shake * this.TS * 0.35;
+      sx = (Math.random() * 2 - 1) * a; sy = (Math.random() * 2 - 1) * a;
+    }
+    this.drawBackdrop(g.mazeIndex, 1, sx, sy);
+    this.drawFood(g);
+    this.drawBug(g);
+    if (showSnake) this.drawGameSnake(g, alpha);
+    this.drawParticles();
+    this.drawFloats();
+    this.drawIntro(g);
+    if (this.flash > 0) {
+      const c = this.ctx;
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.globalCompositeOperation = 'lighter';
+      c.globalAlpha = this.flash * 0.22; c.fillStyle = C_MAGENTA;
+      c.fillRect(0, 0, this.canvas.width, this.canvas.height);
+      c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+    }
+  }
+  drawIntro(g) {
+    if (!g.alive || (this.introT <= 0 && g.delayMs <= 0)) return;
+    const c = this.ctx, k = clamp(this.introT / NEON_INTRO_S, 0, 1);
+    const a = Math.min(1, (1 - k) * 5) * Math.min(1, k * 3);
+    const size = clamp(this.TS * 1.4, 18, 64) * (1 + 0.1 * (1 - k));
+    const x = this.bx + this.bw / 2, y = this.by + this.bh * 0.3;
+    c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    if (this.introT > 0) {
+      c.globalAlpha = a;
+      this.text(this.introStr, x, y, size, '#ffffff', 'center', size * 0.6, 800, C_CYAN);
+    }
+    if (g.delayMs > 0) {
+      c.globalAlpha = this.blink(4) ? 1 : 0.55;
+      this.text('GET READY', x, y + size * 1.1, size * 0.5, C_MAGENTA, 'center', size * 0.4, 800);
+    }
+    c.globalAlpha = 1;
+  }
+  drawHUD(app, g) {
+    const c = this.ctx, W = this.W, H = this.H, ht = this.hudTop, hb = this.hudBot, dpr = this.dpr;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+    c.fillStyle = 'rgba(10,5,30,0.55)';
+    c.fillRect(0, 0, W, ht); c.fillRect(0, H - hb, W, hb);
+    c.fillStyle = 'rgba(90,107,255,0.55)';
+    c.fillRect(0, ht - 1, W, 1); c.fillRect(0, H - hb, W, 1);
+    // Top bar: SCORE / TOP SCORE / LEVEL + pause button.
+    const lab = clamp(Math.min(ht * 0.22, W / 32), 9, 15), val = clamp(Math.min(ht * 0.4, W / 15), 14, 32);
+    const ly = ht * 0.3, vy = ht * 0.67, pb = this.pauseBtn, right = pb.x - pb.r - 14;
+    const score = g ? g.score : 0, top = Math.max(app.topAtStart, score);
+    this.text('SCORE', 14, ly, lab, C_MAGENTA, 'left', 6, 700);
+    this.text(this.num(0, score), 14, vy, val, '#ffffff', 'left', 8, 800);
+    this.text('TOP SCORE', W / 2, ly, lab, C_CYAN, 'center', 6, 700);
+    this.text(this.num(1, top), W / 2, vy, val, '#ffffff', 'center', 8, 800);
+    this.text('LEVEL', right, ly, lab, C_YELLOW, 'right', 6, 700);
+    this.text(this.num(2, app.level), right, vy, val, '#ffffff', 'right', 8, 800);
+    c.strokeStyle = 'rgba(232,228,255,0.85)'; c.lineWidth = 1.5;
+    c.shadowColor = C_CYAN; c.shadowBlur = 8 * dpr;
+    c.beginPath(); c.arc(pb.x, pb.y, pb.r, 0, TAU); c.stroke();
+    c.shadowBlur = 0;
+    c.fillStyle = '#ffffff';
+    if (app.screen === 'paused') {
+      c.beginPath(); c.moveTo(pb.x - pb.r * 0.3, pb.y - pb.r * 0.45); c.lineTo(pb.x + pb.r * 0.5, pb.y);
+      c.lineTo(pb.x - pb.r * 0.3, pb.y + pb.r * 0.45); c.closePath(); c.fill();
+    } else {
+      c.fillRect(pb.x - pb.r * 0.38, pb.y - pb.r * 0.42, pb.r * 0.26, pb.r * 0.84);
+      c.fillRect(pb.x + pb.r * 0.12, pb.y - pb.r * 0.42, pb.r * 0.26, pb.r * 0.84);
+    }
+    // Bottom bar: length left, maze centre, bonus gauge right.
+    const cy = H - hb / 2, small = clamp(Math.min(hb * 0.32, W / 30), 10, 18);
+    if (this.lenLabelW < 0) this.lenLabelW = this.measure('LENGTH', small * 0.8, 700);
+    this.text('LENGTH', 14, cy, small * 0.8, C_GREEN, 'left', 6, 700);
+    this.text(this.num(3, g ? g.len : 0), 14 + this.lenLabelW + small * 0.5, cy, small * 1.15, '#ffffff', 'left', 6, 800);
+    if (W > 560) this.text(mazeName(app.maze), W / 2, cy, small * 0.75, 'rgba(232,228,255,0.45)', 'center', 0, 700);
+    const pw = Math.min(W * 0.26, 180), gx = W - 14 - pw, gy = cy + small * 0.25;
+    c.fillStyle = 'rgba(255,255,255,0.12)'; c.fillRect(gx, gy, pw, 6);
+    if (g && g.bug.active) {
+      const k = g.bug.left / g.bug.life;
+      const col = k > 0.5 ? C_MAGENTA : (k > 0.25 ? C_ORANGE : C_RED);
+      if (k > 0.25 || this.blink(8)) {
+        c.fillStyle = col; c.shadowColor = col; c.shadowBlur = 10 * dpr;
+        c.fillRect(gx, gy, pw * k, 6);
+        c.shadowBlur = 0;
+      }
+      this.text(this.num(4, g.bugBonus(), 'BONUS +'), W - 14, cy - small * 0.55, small * 0.8, col, 'right', 6, 800);
+    } else {
+      const left = g ? g.cfg.BUG_EVERY_FOODS - g.sinceBug : MODES.NEON.BUG_EVERY_FOODS;
+      this.text(this.num(5, left, 'NEXT BUG IN '), W - 14, cy - small * 0.55, small * 0.75, 'rgba(232,228,255,0.4)', 'right', 0, 700);
+    }
+  }
+
+  /* --- interface: screens ---------------------------------------------- */
+  drawTitle(app) {
+    this.drawBackdrop(app.maze, 0.55);
+    this.dim(0.5);
+    const c = this.ctx, W = this.W, H = this.H;
+    c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    const s0 = clamp(Math.min(W / 34, H / 40), 9.5, 19), L0 = clamp(Math.min(W * 0.19, H * 0.14), 36, 130);
+    const total = L0 * 2.05 + s0 * 17, k = Math.min(1, H * 0.94 / total);
+    const s = s0 * k, L = L0 * k;
+    let y = (H - total * k) / 2;
+    this.text('NEON', W / 2, y + L * 0.5, L, C_MAGENTA, 'center', L * 0.4, 800);
+    this.text('SNAKE', W / 2, y + L * 1.45, L, C_CYAN, 'center', L * 0.4, 800);
+    y += L * 2.05;
+    this.drawDemo(W / 2, y + s * 1.4, s, L);
+    y += s * 3.2;
+    y = this.drawKeyBlock([
+      'MOVE', 'Arrows · WASD · 2 4 6 8 · Swipe', C_MAGENTA,
+      'PAUSE', 'Space · P · Tap ❚❚', C_CYAN,
+      'SOUND', Sound.on ? 'M · now on' : 'M · now off', C_YELLOW,
+      'DISPLAY', 'V · switch to NOKIA', C_GREEN
+    ], y, s, s * 1.5);
+    y += s * 0.6;
+    y = this.drawKeyBlock([
+      'FOOD', 'level × 1 points', C_YELLOW,
+      'BONUS BUG', 'up to level × 10, sooner = more', C_MAGENTA
+    ], y, s, s * 1.5);
+    y += s * 1.2;
+    if (this.blink(1.6)) this.text('PRESS ENTER  •  TAP TO START', W / 2, y + s * 0.6, s * 1.15, C_YELLOW, 'center', 14, 800);
+  }
+  /** Two-column block: coloured keyword right-aligned, text left-aligned. */
+  drawKeyBlock(rows, y, s, lh) {
+    const n = rows.length / 3, gap = s * 0.9;
+    let kw = 0, dw = 0, size = s;
+    for (let i = 0; i < n; i++) {
+      kw = Math.max(kw, this.measure(rows[i * 3], size * 0.9, 800));
+      dw = Math.max(dw, this.measure(rows[i * 3 + 1], size * 0.9, 500));
+    }
+    const maxW = this.W * 0.94;
+    if (kw + gap + dw > maxW) { const f = maxW / (kw + gap + dw); size *= f; kw *= f; dw *= f; }
+    const left = (this.W - (kw + gap + dw)) / 2;
+    for (let i = 0; i < n; i++) {
+      const yy = y + lh * (i + 0.5);
+      this.text(rows[i * 3], left + kw, yy, size * 0.9, rows[i * 3 + 2], 'right', 8, 800);
+      this.text(rows[i * 3 + 1], left + kw + gap, yy, size * 0.9, C_TEXT, 'left', 0, 500);
+    }
+    return y + lh * n;
+  }
+  /** Title demo: a short snake looping on a figure of eight after an orb. */
+  drawDemo(cx, cy, s, L) {
+    const n = 16, unit = s * 1.05, A = Math.min(this.W * 0.3, L * 2.4) / unit, B = s * 0.8 / unit;
+    const X = this.demoX, Y = this.demoY, t = this.t * 1.5;
+    for (let k = 0; k < n; k++) { const u = t - k * 0.12; X[k] = A * Math.sin(u); Y[k] = B * Math.sin(2 * u); }
+    const uo = t + 0.9, ox = cx + A * Math.sin(uo) * unit, oy = cy + B * Math.sin(2 * uo) * unit;
+    const c = this.ctx;
+    c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    c.globalCompositeOperation = 'lighter';
+    const r = unit * 1.1 * (1 + 0.12 * Math.sin(this.t * 6));
+    c.drawImage(this.dots[P_YELLOW], ox - r, oy - r, r * 2, r * 2);
+    c.globalCompositeOperation = 'source-over';
+    this.drawSnakeShape(X, Y, 0, n, unit, cx, cy, null, 1);
+  }
+  drawMenu(app) {
+    this.drawBackdrop(app.maze, 0.5);
+    this.dim(0.62);
+    const c = this.ctx, W = this.W, H = this.H, s = this.uiSize();
+    c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    const hs = s * 2.2, hy = Math.max(hs * 0.9, H * 0.12);
+    const w1 = this.measure('NEON ', hs, 800), w2 = this.measure('SNAKE', hs, 800), lx = W / 2 - (w1 + w2) / 2;
+    this.text('NEON ', lx, hy, hs, C_MAGENTA, 'left', hs * 0.45, 800);
+    this.text('SNAKE', lx + w1, hy, hs, C_CYAN, 'left', hs * 0.45, 800);
+    const items = app.menu, n = items.length;
+    const top = hy + hs * 1.0, bottom = H - s * 3;
+    const step = Math.min(s * 2.4, (bottom - top) / n), fs = Math.min(s * 1.3, step * 0.55);
+    for (let i = 0; i < n; i++) {
+      const it = items[i], y = top + step * (i + 0.5), sel = i === app.menuIndex;
+      this.itemY0[i] = y - step / 2; this.itemY1[i] = y + step / 2;
+      const col = sel ? '#ffffff' : '#a79fdc', blur = sel ? 14 : 0;
+      const wl = this.measure(it.label, fs, 800), wv = it.value ? this.measure(it.value, fs, 800) : 0;
+      const gap = it.value ? fs * 1.1 : 0, total = wl + gap + wv, x0 = W / 2 - total / 2;
+      this.text(it.label, x0, y, fs, col, 'left', blur, 800, C_CYAN);
+      if (it.value) {
+        const vx = x0 + wl + gap;
+        this.text(it.value, vx, y, fs, sel ? C_YELLOW : '#cfc27a', 'left', blur, 800);
+        if (sel) {
+          this.text('‹', vx - fs * 0.45, y, fs, C_CYAN, 'center', 8, 800);
+          this.text('›', vx + wv + fs * 0.45, y, fs, C_CYAN, 'center', 8, 800);
+        }
+      }
+      if (sel) {
+        c.fillStyle = C_CYAN; c.shadowColor = C_CYAN; c.shadowBlur = 12 * this.dpr;
+        c.fillRect(x0, y + fs * 0.72, total, Math.max(2, fs * 0.09));
+        c.shadowBlur = 0;
+      }
+    }
+    this.text('↑↓ choose  •  ←→ change  •  ENTER / tap  •  V display  •  M sound',
+      W / 2, H - s * 1.4, s * 0.72, 'rgba(232,228,255,0.5)', 'center', 0, 600);
+  }
+  drawInfo(app) {
+    this.drawBackdrop(app.maze, 0.35);
+    this.dim(0.72);
+    const W = this.W, H = this.H, s = this.uiSize();
+    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    if (app.info === 'help') {
+      this.text('INSTRUCTIONS', W / 2, s * 2.6, s * 1.9, C_CYAN, 'center', s, 800);
+      const fs = s * 1.0, lh = fs * 1.55, maxW = Math.min(W * 0.86, 640), key = W + 'x' + H;
+      if (!this.helpLines || this.helpKey !== key) { this.helpLines = this.wrapText(HELP_TEXT, maxW, fs); this.helpKey = key; }
+      const lines = this.helpLines, top = s * 4.6, bottom = H - s * 3;
+      const vis = Math.max(1, Math.floor((bottom - top) / lh));
+      app.infoScroll = clamp(app.infoScroll, 0, Math.max(0, lines.length - vis));
+      for (let i = 0; i < vis; i++) {
+        const line = lines[app.infoScroll + i];
+        if (line) this.text(line, W / 2 - maxW / 2, top + lh * (i + 0.5), fs, C_TEXT, 'left', 0, 500);
+      }
+      if (app.infoScroll > 0) this.text('▲', W / 2, top - lh * 0.4, fs * 0.8, C_CYAN, 'center', 6, 800);
+      if (app.infoScroll < lines.length - vis) this.text('▼', W / 2, bottom + lh * 0.1, fs * 0.8, C_CYAN, 'center', 6, 800);
+    } else {
+      this.text('TOP SCORES', W / 2, s * 2.6, s * 1.9, C_MAGENTA, 'center', s, 800);
+      this.text(mazeName(app.maze) + '  ·  NEON DISPLAY', W / 2, s * 4.4, s * 0.9, C_CYAN, 'center', 6, 700);
+      const top = s * 5.8, lh = Math.min(s * 1.7, (H - top - s * 3.2) / LEVELS), cw = Math.min(W * 0.32, 200);
+      for (let lv = 1; lv <= LEVELS; lv++) {
+        const y = top + lh * (lv - 0.5), sel = lv === app.level, col = sel ? C_YELLOW : C_TEXT;
+        this.text('LEVEL ' + lv, W / 2 - cw, y, s * 1.05, col, 'left', sel ? 10 : 0, sel ? 800 : 600);
+        this.text(String(Store.getTop('NEON', lv, app.maze)), W / 2 + cw, y, s * 1.05, col, 'right', sel ? 10 : 0, 800);
+      }
+    }
+    this.text('ENTER / ESC / TAP  •  BACK', W / 2, H - s * 1.4, s * 0.8, 'rgba(232,228,255,0.55)', 'center', 0, 600);
+  }
+  wrapText(paragraphs, maxW, fs) {
+    const out = [];
+    this.ctx.font = this.font(fs, 500);
+    for (let p = 0; p < paragraphs.length; p++) {
+      const words = paragraphs[p].split(' ');
+      let line = '';
+      for (let i = 0; i < words.length; i++) {
+        const tryLine = line ? line + ' ' + words[i] : words[i];
+        if (this.ctx.measureText(tryLine).width > maxW && line) { out.push(line); line = words[i]; }
+        else line = tryLine;
+      }
+      if (line) out.push(line);
+      if (p < paragraphs.length - 1) out.push('');
+    }
+    return out;
+  }
+  drawGame(g, alpha, app) {
+    this.drawPlayfield(g, alpha, app, true);
+    this.drawHUD(app, g);
+  }
+  drawPause(g, alpha, app) {
+    this.drawPlayfield(g, alpha, app, true);
+    this.dim(0.55);
+    this.drawHUD(app, g);
+    const W = this.W, H = this.H, s = this.uiSize();
+    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.text('PAUSED', W / 2, H * 0.44, s * 3, C_CYAN, 'center', s * 1.2, 800);
+    this.text('SPACE / P / TAP TO RESUME  •  ESC FOR MENU', W / 2, H * 0.44 + s * 3, s * 0.9, C_TEXT, 'center', 0, 600);
+  }
+  drawDying(g, app) {
+    this.drawPlayfield(g, 1, app, true);
+    this.drawHUD(app, g);
+  }
+  drawGameOver(app) {
+    const g = app.game;
+    if (g) this.drawPlayfield(g, 1, app, false); else this.drawBackdrop(app.maze, 1);
+    this.dim(0.62);
+    const W = this.W, H = this.H, s = this.uiSize(), big = clamp(Math.min(W * 0.12, H * 0.13), 32, 96);
+    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    const y0 = H * 0.3;
+    this.text(app.won ? 'YOU WIN' : 'GAME OVER', W / 2, y0, big, app.won ? C_GREEN : C_RED, 'center', big * 0.4, 800);
+    this.text('SCORE ' + app.finalScore, W / 2, y0 + big * 1.0, s * 1.7, '#ffffff', 'center', 10, 800);
+    if (app.newTop) {
+      if (this.blink(3)) this.text('★ NEW TOP SCORE ★', W / 2, y0 + big * 1.0 + s * 2.2, s * 1.2, C_YELLOW, 'center', 12, 800);
+    } else {
+      this.text('TOP SCORE ' + app.prevTop, W / 2, y0 + big * 1.0 + s * 2.2, s * 1.05, C_CYAN, 'center', 8, 700);
+    }
+    this.text('LEVEL ' + app.level + '  ·  ' + mazeName(app.maze), W / 2, y0 + big * 1.0 + s * 4, s * 0.9, C_TEXT, 'center', 0, 600);
+    if (this.blink(1.6)) this.text('PRESS ENTER  •  TAP FOR MENU', W / 2, y0 + big * 1.0 + s * 6.2, s * 1.1, C_YELLOW, 'center', 14, 800);
+  }
+
+  /* --- interface: events (cosmetic only) -------------------------------- */
+  onEat(e) {
+    this.burst(e.x + 0.5, e.y + 0.5, 16, 1.5, 5, 0.35, 0.7, 0.45, EAT_COLS);
+    this.floatText(e.x + 0.5, e.y, '+' + e.value, C_YELLOW, 1);
+  }
+  onBonus(e) {
+    this.burst(e.x + 1, e.y + 0.5, 44, 2, 8, 0.5, 1.1, 0.6, BONUS_COLS);
+    this.flash = 1;
+    this.floatText(e.x + 1, e.y, '+' + e.value, C_MAGENTA, 1.5);
+  }
+  onBugSpawn(e) { this.burst(e.x + 1, e.y + 0.5, 14, 0.5, 2.5, 0.4, 0.8, 0.4, BONUS_COLS); }
+  onDeath(e, g) {
+    this.deathT = 0; this.dissolved = 0; this.shake = 1;
+    this.burst(g.segX(0) + 0.5, g.segY(0) + 0.5, 34, 2, 7, 0.5, 1.1, 0.6, DEATH_COLS);
+  }
+  onLevelStart(g) {
+    this.pn = 0;
+    for (let k = 0; k < this.floats.length; k++) this.floats[k].life = 0;
+    this.deathT = -1; this.dissolved = 0; this.shake = 0; this.flash = 0;
+    this.introT = NEON_INTRO_S;
+    this.introStr = 'LEVEL ' + g.level + '  ·  ' + mazeName(g.mazeIndex);
+  }
+
+  /* --- interface: touch hit test --------------------------------------- */
+  hitTest(x, y, app) {
+    if (app.screen === 'playing' || app.screen === 'paused') {
+      const pb = this.pauseBtn, dx = x - pb.x, dy = y - pb.y, r = pb.r + 14;
+      if (dx * dx + dy * dy <= r * r) return HIT_PAUSE;
+    }
+    if (app.screen === 'menu') {
+      for (let i = 0; i < app.menu.length; i++) if (y >= this.itemY0[i] && y < this.itemY1[i]) return i;
+    }
+    return HIT_NONE;
+  }
+}
+
+/* =====================================================================
+   10. APP: SCREENS, MENU, INPUT, MAIN LOOP
+   Screens: title -> menu (-> info) -> playing <-> paused -> dying ->
+   gameover -> menu. The display mode can only change on title/menu.
+   ===================================================================== */
+const A_UP = DIR_UP, A_RIGHT = DIR_RIGHT, A_DOWN = DIR_DOWN, A_LEFT = DIR_LEFT;
+const A_CONFIRM = 4, A_BACK = 5, A_PAUSE = 6, A_SOUND = 7, A_DISPLAY = 8;
+const GAMEOVER_INPUT_DELAY = 0.4;   // seconds before Game Over accepts a key
+
+const canvas = document.getElementById('screen');
+const App = {
+  screen: 'title',
+  mode: 'NOKIA', cfg: null, renderer: null, renderers: {},
+  level: 5, maze: 0,
+  menu: [
+    { id: 'new', label: 'NEW GAME', value: '' },
+    { id: 'level', label: 'LEVEL', value: '' },
+    { id: 'maze', label: 'MAZE', value: '' },
+    { id: 'display', label: 'DISPLAY', value: '' },
+    { id: 'sound', label: 'SOUND', value: '' },
+    { id: 'top', label: 'TOP SCORE', value: '' },
+    { id: 'help', label: 'INSTRUCTIONS', value: '' }
+  ],
+  menuIndex: 0,
+  info: 'help', infoScroll: 0,
+  game: null, alpha: 1, dyingMs: 0, overAt: 0,
+  topAtStart: 0, finalScore: 0, prevTop: 0, newTop: false, won: false,
+  touch: false, t: 0
+};
+const EV = { x: 0, y: 0, value: 0 };   // reused event payload
+
+function refreshMenu() {
+  App.menu[1].value = String(App.level);
+  App.menu[2].value = App.maze === 0 ? 'NONE' : String(App.maze);
+  App.menu[3].value = App.mode;
+  App.menu[4].value = Sound.on ? 'ON' : 'OFF';
+  App.menu[5].value = String(Store.getTop(App.mode, App.level, App.maze));
+}
+function saveSettings() {
+  Store.data.mode = App.mode; Store.data.level = App.level; Store.data.maze = App.maze; Store.data.sound = Sound.on;
+  Store.save();
+}
+
+/** Switch display. Refused anywhere but the title and menu screens. */
+function setMode(id) {
+  if (App.screen !== 'title' && App.screen !== 'menu') return false;
+  if (!MODES[id] || id === App.mode) return false;
+  App.mode = id; App.cfg = MODES[id];
+  App.renderer = App.renderers[id];
+  App.renderer.resize();
+  Sound.voice = id;
+  App.game = null;                       // the last game belongs to the other grid
+  saveSettings(); refreshMenu();
+  Sound.play('select');
+  return true;
+}
+function toggleDisplay() { return setMode(App.mode === 'NOKIA' ? 'NEON' : 'NOKIA'); }
+function toggleSound() {
+  Sound.on = !Sound.on;
+  if (Sound.on) Sound.unlock();
+  saveSettings(); refreshMenu();
+  Sound.play('select');
+}
+
+function toMenu() { App.screen = 'menu'; refreshMenu(); }
+function startGame() {
+  const seed = (Math.random() * 4294967296) >>> 0;
+  App.game = new Game(App.cfg, App.level, App.maze, seed, onGameEvent);
+  App.topAtStart = Store.getTop(App.mode, App.level, App.maze);
+  App.alpha = 1;
+  App.screen = 'playing';
+  App.renderer.onLevelStart(App.game);
+  Sound.play('start');
+}
+function pauseGame() { if (App.screen === 'playing') { App.screen = 'paused'; Sound.play('move'); } }
+function resumeGame() { if (App.screen === 'paused') { App.screen = 'playing'; Sound.play('move'); } }
+function toGameOver() { App.screen = 'gameover'; App.overAt = App.t; }
+
+function onGameEvent(type, x, y, value, g) {
+  const r = App.renderer;
+  EV.x = x; EV.y = y; EV.value = value;
+  switch (type) {
+    case 'eat': r.onEat(EV, g); Sound.play('eat'); break;
+    case 'bonus': r.onBonus(EV, g); Sound.play('bonus'); break;
+    case 'bugSpawn': r.onBugSpawn(EV, g); Sound.play('bug'); break;
+    case 'bugGone': Sound.play('bugGone'); break;
+    case 'death': {
+      App.finalScore = g.score; App.won = g.won;
+      App.prevTop = Store.getTop(App.mode, App.level, App.maze);
+      App.newTop = g.score > App.prevTop;
+      if (App.newTop) Store.setTop(App.mode, App.level, App.maze, g.score);
+      App.screen = 'dying'; App.dyingMs = 0;
+      r.onDeath(EV, g);
+      Sound.play(g.won ? 'bonus' : 'death');
+      refreshMenu();
+      break;
+    }
+  }
+}
+
+/* --- menu actions ---------------------------------------------------- */
+function moveMenu(d) { App.menuIndex = mod(App.menuIndex + d, App.menu.length); Sound.play('move'); }
+function changeItem(d) {
+  const id = App.menu[App.menuIndex].id;
+  if (id === 'level') App.level = 1 + mod(App.level - 1 + d, LEVELS);
+  else if (id === 'maze') App.maze = mod(App.maze + d, App.cfg.MAZES.length);
+  else if (id === 'display') { toggleDisplay(); return; }
+  else if (id === 'sound') { toggleSound(); return; }
+  else return;
+  saveSettings(); refreshMenu(); Sound.play('move');
+}
+function activateItem() {
+  const id = App.menu[App.menuIndex].id;
+  if (id === 'new') startGame();
+  else if (id === 'top') { App.info = 'top'; App.screen = 'info'; Sound.play('select'); }
+  else if (id === 'help') { App.info = 'help'; App.infoScroll = 0; App.screen = 'info'; Sound.play('select'); }
+  else changeItem(1);
+}
+
+/* --- one dispatcher for keyboard, swipes and taps --------------------- */
+function handleAction(a) {
+  if (a === A_SOUND) { toggleSound(); return; }
+  switch (App.screen) {
+    case 'title':
+      if (a === A_CONFIRM) { toMenu(); Sound.play('select'); }
+      else if (a === A_DISPLAY) toggleDisplay();
+      break;
+    case 'menu':
+      if (a === A_UP) moveMenu(-1);
+      else if (a === A_DOWN) moveMenu(1);
+      else if (a === A_LEFT) changeItem(-1);
+      else if (a === A_RIGHT) changeItem(1);
+      else if (a === A_CONFIRM) activateItem();
+      else if (a === A_BACK) App.screen = 'title';
+      else if (a === A_DISPLAY) toggleDisplay();
+      break;
+    case 'info':
+      if (a === A_UP) App.infoScroll--;
+      else if (a === A_DOWN) App.infoScroll++;
+      else if (a === A_CONFIRM || a === A_BACK) toMenu();
+      break;
+    case 'playing':
+      if (a <= A_LEFT) App.game.queueDir(a);
+      else if (a === A_PAUSE || a === A_BACK) pauseGame();
+      break;                              // A_DISPLAY ignored on purpose
+    case 'paused':
+      if (a === A_PAUSE || a === A_CONFIRM) resumeGame();
+      else if (a === A_BACK) toMenu();
+      break;                              // A_DISPLAY ignored on purpose
+    case 'dying':
+      if ((a === A_CONFIRM || a === A_BACK) && App.dyingMs > 500) toGameOver();
+      break;
+    case 'gameover':
+      if ((a === A_CONFIRM || a === A_BACK) && App.t - App.overAt > GAMEOVER_INPUT_DELAY) toMenu();
+      break;
+  }
+}
+function handleTap(x, y) {
+  const hit = App.renderer.hitTest(x, y, App);
+  switch (App.screen) {
+    case 'title': toMenu(); Sound.play('select'); break;
+    case 'menu': if (hit >= 0) { App.menuIndex = hit; activateItem(); } break;
+    case 'info': toMenu(); break;
+    case 'playing': if (hit === HIT_PAUSE) pauseGame(); break;
+    case 'paused': resumeGame(); break;
+    default: handleAction(A_CONFIRM);
+  }
+}
+
+/* --- keyboard ---------------------------------------------------------- */
+/**
+ * Movement uses physical key positions (e.code), so WASD becomes ZQSD on
+ * AZERTY and the digit keys work without Shift; commands use e.key.
+ */
+function keyToAction(e) {
+  switch (e.code) {
+    case 'ArrowUp': case 'KeyW': case 'Digit2': case 'Numpad2': return A_UP;
+    case 'ArrowDown': case 'KeyS': case 'Digit8': case 'Numpad8': return A_DOWN;
+    case 'ArrowLeft': case 'KeyA': case 'Digit4': case 'Numpad4': return A_LEFT;
+    case 'ArrowRight': case 'KeyD': case 'Digit6': case 'Numpad6': return A_RIGHT;
+    case 'Enter': case 'NumpadEnter': case 'Digit5': case 'Numpad5': return A_CONFIRM;
+    case 'Space': return A_PAUSE;
+    case 'Escape': return A_BACK;
+  }
+  const k = (e.key || '').toLowerCase();
+  switch (k) {
+    case 'p': return A_PAUSE;
+    case 'm': return A_SOUND;
+    case 'v': return A_DISPLAY;
+    // Fallbacks for keyboards that report no useful e.code (and legacy
+    // Edge key names such as "Up" or "Spacebar").
+    case 'arrowup': case 'up': case 'w': case '2': return A_UP;
+    case 'arrowdown': case 'down': case 's': case '8': return A_DOWN;
+    case 'arrowleft': case 'left': case 'a': case '4': return A_LEFT;
+    case 'arrowright': case 'right': case 'd': case '6': return A_RIGHT;
+    case 'enter': case '5': return A_CONFIRM;
+    case ' ': case 'spacebar': return A_PAUSE;
+    case 'escape': case 'esc': return A_BACK;
+  }
+  return -1;
+}
+window.addEventListener('keydown', function (e) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const a = keyToAction(e);
+  if (a < 0) return;
+  e.preventDefault();
+  Sound.unlock();
+  if (e.repeat && a > A_LEFT) return;     // only directions auto-repeat
+  handleAction(a);
+});
+
+/* --- touch / mouse: swipe to steer, tap to choose ------------------------ */
+let ptr = null;
+function swipeThreshold() { return clamp(Math.min(window.innerWidth, window.innerHeight) * 0.045, 14, 40); }
+canvas.addEventListener('pointerdown', function (e) {
+  if (e.pointerType === 'touch') App.touch = true;
+  Sound.unlock();
+  if (ptr) return;
+  ptr = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: performance.now(), swiped: false };
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  e.preventDefault();
+});
+canvas.addEventListener('pointermove', function (e) {
+  if (!ptr) {
+    // Mouse hover highlights menu items.
+    if (e.pointerType === 'mouse' && App.screen === 'menu') {
+      const hit = App.renderer.hitTest(e.clientX, e.clientY, App);
+      if (hit >= 0 && hit !== App.menuIndex) App.menuIndex = hit;
+    }
+    return;
+  }
+  if (e.pointerId !== ptr.id) return;
+  const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y, th = swipeThreshold();
+  if (dx * dx + dy * dy > th * th) {
+    handleAction(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? A_RIGHT : A_LEFT) : (dy > 0 ? A_DOWN : A_UP));
+    ptr.x = e.clientX; ptr.y = e.clientY; ptr.swiped = true;
+  }
+});
+function endPointer(e) {
+  Sound.unlock();                         // iOS unlocks audio on touch end
+  if (!ptr || e.pointerId !== ptr.id) return;
+  const p = ptr; ptr = null;
+  const dx = e.clientX - p.sx, dy = e.clientY - p.sy, th = swipeThreshold();
+  if (!p.swiped && performance.now() - p.t < 500 && dx * dx + dy * dy < th * th) handleTap(e.clientX, e.clientY);
+}
+canvas.addEventListener('pointerup', endPointer);
+canvas.addEventListener('pointercancel', function () { ptr = null; });
+canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+document.addEventListener('visibilitychange', function () { if (document.hidden) pauseGame(); });
+window.addEventListener('blur', pauseGame);
+window.addEventListener('resize', function () { if (App.renderer) App.renderer.resize(); });
+
+/* --- fixed-timestep main loop ------------------------------------------- */
+let lastFrame = 0;
+function frame(now) {
+  let dt = lastFrame ? now - lastFrame : 16.7;
+  lastFrame = now;
+  if (dt > 250) dt = 250;                 // after a stall, don't fast-forward
+  if (dt < 0) dt = 0;
+  App.t += dt / 1000;
+  if (App.screen === 'playing') App.alpha = App.game.advance(dt);
+  else if (App.screen === 'dying') {
+    App.dyingMs += dt;
+    if (App.dyingMs >= App.cfg.DEATH_DELAY_MS) toGameOver();
+  }
+  App.renderer.update(dt / 1000, App.screen !== 'paused');
+  const r = App.renderer, g = App.game;
+  switch (App.screen) {
+    case 'title': r.drawTitle(App); break;
+    case 'menu': r.drawMenu(App); break;
+    case 'info': r.drawInfo(App); break;
+    case 'playing': r.drawGame(g, App.alpha, App); break;
+    case 'paused': r.drawPause(g, App.alpha, App); break;
+    case 'dying': r.drawDying(g, App); break;
+    case 'gameover': r.drawGameOver(App); break;
+  }
+  requestAnimationFrame(frame);
+}
+
+function showFatal(lines) {
+  const c = canvas.getContext('2d');
+  canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+  c.fillStyle = '#200'; c.fillRect(0, 0, canvas.width, canvas.height);
+  c.fillStyle = '#fbb'; c.font = '14px ' + FONT_STACK;
+  c.fillText('Maze configuration error:', 16, 28);
+  for (let i = 0; i < lines.length; i++) c.fillText(lines[i], 16, 52 + i * 20);
+}
+
+function boot() {
+  buildPixelAssets();
+  const errors = compileMode(MODES.NOKIA).concat(compileMode(MODES.NEON));
+  if (errors.length) { console.error('Snake: invalid configuration\n' + errors.join('\n')); showFatal(errors); return; }
+  Store.load();
+  App.mode = Store.data.mode; App.level = Store.data.level; App.maze = Store.data.maze;
+  Sound.on = Store.data.sound; Sound.voice = App.mode;
+  App.cfg = MODES[App.mode];
+  App.renderers.NOKIA = new NokiaRenderer(canvas);
+  App.renderers.NEON = new NeonRenderer(canvas);
+  App.renderer = App.renderers[App.mode];
+  App.renderer.resize();
+  refreshMenu();
+  try { canvas.focus(); } catch (e) { /* ignore */ }
+  requestAnimationFrame(frame);
+}
+boot();
+})();
+</script>
+</body>
+</html>

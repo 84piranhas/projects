@@ -360,6 +360,57 @@
       </div>
     </article>
 
+    <!-- ===== Snake: Nokia / Neon ===== -->
+    <article class="card">
+      <div class="thumb" style="background:linear-gradient(90deg,#c7f0d8 50%,#05020d 50%)">
+        <svg viewBox="0 0 300 150" aria-hidden="true">
+          <defs>
+            <filter id="snakeGlow" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="2.5" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+            <linearGradient id="snakeBody" gradientUnits="userSpaceOnUse" x1="176" y1="0" x2="266" y2="0">
+              <stop offset="0" stop-color="#7dff6a"/><stop offset="1" stop-color="#2ef2ff"/>
+            </linearGradient>
+          </defs>
+          <!-- left half: monochrome LCD -->
+          <rect x="0" y="0" width="150" height="150" fill="#c7f0d8"/>
+          <g fill="none" stroke="#43523d" stroke-width="2">
+            <rect x="14" y="9" width="7" height="11"/><rect x="25" y="9" width="7" height="11"/>
+            <rect x="36" y="9" width="7" height="11"/><rect x="47" y="9" width="7" height="11"/>
+            <rect x="12" y="26" width="126" height="110"/>
+          </g>
+          <g fill="#43523d">
+            <rect x="24" y="96" width="9" height="6"/><rect x="36" y="96" width="9" height="6"/>
+            <rect x="48" y="93" width="9" height="12"/><rect x="60" y="96" width="9" height="6"/>
+            <rect x="72" y="96" width="9" height="6"/><rect x="84" y="96" width="6" height="6"/>
+            <rect x="84" y="84" width="6" height="9"/><rect x="84" y="72" width="6" height="9"/>
+            <rect x="84" y="60" width="6" height="9"/><rect x="82" y="47" width="10" height="10"/>
+            <rect x="86" y="30" width="3" height="3"/><rect x="83" y="33" width="3" height="3"/>
+            <rect x="89" y="33" width="3" height="3"/><rect x="86" y="36" width="3" height="3"/>
+          </g>
+          <rect x="87" y="50" width="2" height="2" fill="#c7f0d8"/>
+          <!-- right half: neon arcade -->
+          <rect x="162" y="14" width="126" height="122" rx="9" fill="none" stroke="#2b3bff" stroke-width="2" filter="url(#snakeGlow)"/>
+          <rect x="167" y="19" width="116" height="112" rx="6" fill="none" stroke="#5a6bff" stroke-width="1" stroke-opacity=".7"/>
+          <circle cx="262" cy="44" r="9" fill="#ffe600" fill-opacity=".18"/>
+          <circle cx="262" cy="44" r="4" fill="#fff7b8" filter="url(#snakeGlow)"/>
+          <path d="M176 108 C 200 108 204 72 228 72 S 252 96 266 80" fill="none" stroke="url(#snakeBody)" stroke-width="7" stroke-linecap="round" filter="url(#snakeGlow)"/>
+          <circle cx="266" cy="80" r="6.5" fill="#b8fdff" filter="url(#snakeGlow)"/>
+          <circle cx="268" cy="77" r="1.6" fill="#07041a"/><circle cx="269" cy="82" r="1.6" fill="#07041a"/>
+        </svg>
+      </div>
+      <div class="body">
+        <div class="tags"><span class="tag">Game</span><span class="tag">HTML5 Canvas</span><span class="tag">Mobile-friendly</span></div>
+        <h2>Snake: Nokia / Neon</h2>
+        <p>Classic Snake in a single HTML file, with two looks to choose before each game: an 84×48 monochrome LCD in the style of the Nokia 3310, or a neon arcade with glow, particles and smooth movement. Nine speeds, five mazes, bonus bugs and saved top scores. Plays with keyboard or touch.</p>
+        <div class="links">
+          <a href="snake-by-claude/snake-nokia-neon.html">Play →</a>
+          <a href="https://github.com/84piranhas/projects/tree/main/snake-by-claude">Source</a>
+        </div>
+      </div>
+    </article>
+
     <!--
       To add a project, copy one <article class="card"> block above and change:
       the thumb background/SVG, the tags, the title, the description and the links.
@@ -427,7 +478,7 @@
   </details>
 
   <footer>
-    Made by <a href="https://github.com/84piranhas">84piranhas</a> with Claude · Last updated November 2026
+    Made by <a href="https://github.com/84piranhas">84piranhas</a> with Claude · Last updated December 2026
   </footer>
 
 </div>
