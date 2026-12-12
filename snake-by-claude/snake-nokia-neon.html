@@ -303,6 +303,7 @@ const MODES = {
     BUG_BONUS_PER_LEVEL: 10,          // max bonus = level x this, falling with time
     BUG_GROWTH: 0,                    // extra segments for eating a bug
     BUG_KINDS: 4,
+    INSTANT_TURNS: true,              // a turn makes the step happen at once (grid display, no smoothing)
     START_DELAY_MS: 500,              // pause before the first step
     DEATH_DELAY_MS: 1600,             // death animation before Game Over
     MAZES: NOKIA_MAZES
@@ -321,6 +322,7 @@ const MODES = {
     BUG_BONUS_PER_LEVEL: 10,
     BUG_GROWTH: 0,
     BUG_KINDS: 4,
+    INSTANT_TURNS: false,             // the smooth display shows turns early instead (see buildPoints)
     START_DELAY_MS: 1200,
     DEATH_DELAY_MS: 1700,
     MAZES: NEON_MAZES
@@ -414,7 +416,10 @@ class Game {
     this.score = 0; this.foods = 0; this.sinceBug = 0; this.growPending = 0;
     this.ticks = 0; this.alive = true; this.won = false; this.cause = '';
     this.prevTailX = 0; this.prevTailY = 0; this.tailMoved = false;  // for interpolation
-    this.delayMs = cfg.START_DELAY_MS; this.acc = 0;
+    // The clock starts half a step in: the first step comes half a step
+    // after the start delay, so the NEON display (half a step ahead of the
+    // logic) starts with the head resting at the centre of its cell.
+    this.delayMs = cfg.START_DELAY_MS; this.acc = this.tickMs * 0.5;
     // Lay the snake out behind its head, tail first.
     for (let k = cfg.INITIAL_LENGTH - 1; k >= 0; k--) {
       this.pushHead(mod(cfg.START_X - DX[this.dir] * k, C), mod(cfg.START_Y - DY[this.dir] * k, R), 0);
@@ -473,6 +478,9 @@ class Game {
     if (d === last || d === OPPOSITE[last]) return false;
     if (this.qlen >= 2) return false;
     this.queue[this.qlen++] = d;
+    // Instant turns: step right now and restart the clock, so the turn is
+    // visible on the key press instead of at the next tick.
+    if (this.cfg.INSTANT_TURNS && this.delayMs <= 0) { this.tick(); this.acc = 0; }
     return true;
   }
 
@@ -482,7 +490,7 @@ class Game {
     if (!this.alive) return 1;
     if (this.delayMs > 0) {
       this.delayMs -= dtMs;
-      if (this.delayMs > 0) return 1;
+      if (this.delayMs > 0) return this.acc / this.tickMs;
       dtMs = -this.delayMs; this.delayMs = 0;
     }
     this.acc += dtMs;
@@ -492,7 +500,7 @@ class Game {
       this.acc -= this.tickMs;
       if (++steps >= 8) { this.acc = 0; break; }   // never spiral after a stall
     }
-    if (!this.alive || this.ticks === 0) return 1;
+    if (!this.alive) return 1;
     return this.acc / this.tickMs;
   }
 
@@ -781,7 +789,7 @@ const LCD_W = 84, LCD_H = 48;
 const LCD_LIGHT = [0xC7, 0xF0, 0xD8];   // background
 const LCD_DARK = [0x43, 0x52, 0x3D];    // pixels
 const LCD_LETTERBOX = '#141912';
-const LCD_ON_MS = 16, LCD_OFF_MS = 45;  // pixel response (ghosting), keep subtle
+const LCD_ON_MS = 8, LCD_OFF_MS = 22;   // pixel response (ghosting): faint trail, never a visible delay
 const NK_FX = 2, NK_FY = 7, NK_CELL = 4;
 const NK_MENU_TOP = 8, NK_MENU_ROWS = 5, NK_ROW_H = 8;
 
@@ -1134,7 +1142,7 @@ class NeonRenderer {
     this.t = 0;
     // Snake polyline scratch (cell units, unwrapped) and the title demo.
     const cap = this.cfg.COLS * this.cfg.ROWS + 4;
-    this.ptX = new Float32Array(cap); this.ptY = new Float32Array(cap);
+    this.ptX = new Float32Array(cap); this.ptY = new Float32Array(cap); this.ptOff = 0;
     this.demoX = new Float32Array(24); this.demoY = new Float32Array(24);
     // Particles, structure of arrays, board-relative cell units.
     this.pn = 0;
@@ -1366,25 +1374,43 @@ class NeonRenderer {
 
   /* --- snake ------------------------------------------------------------ */
   /**
-   * Fill ptX/ptY with the snake as an unwrapped polyline in cell units,
-   * interpolated between the previous and the current step by alpha:
-   * head moves from segment 1 towards segment 0, the tail end slides off
-   * the cell it just left. Coordinates may leave the grid when wrapping.
+   * Fill ptX/ptY with the snake as an unwrapped polyline in cell units.
+   * The display runs half a step ahead of the logic (phase p = alpha + 0.5):
+   *  - p <= 1: the head is still gliding into its cell (from segment 1);
+   *  - p > 1: the head is already leaving it, in the direction it will take
+   *    at the next step (the first buffered turn, if any).
+   * So a turn shows as soon as it can happen (a late press redirects the
+   * head at once), and the window to turn at a cell is centred on it.
+   * The tail end slides the same way. Sets this.ptOff: segment k (k >= 1)
+   * is point k + ptOff. Coordinates may leave the grid when wrapping.
    */
   buildPoints(g, alpha) {
     const X = this.ptX, Y = this.ptY, C = g.cols, R = g.rows, len = g.len;
-    let px = g.segX(1), py = g.segY(1), ux = px, uy = py, n = 0;
-    X[n] = px + wrapDelta(g.segX(0) - px, C) * alpha; Y[n] = py + wrapDelta(g.segY(0) - py, R) * alpha; n++;
-    X[n] = ux; Y[n] = uy; n++;
-    for (let k = 2; k < len; k++) {
+    const p = g.alive ? clamp(alpha + 0.5, 0, 1.5) : 1.5;   // frozen against the obstacle on death
+    const hx = g.segX(0), hy = g.segY(0);
+    let n = 0, ux = hx, uy = hy, px = hx, py = hy;
+    if (p > 1) {
+      const d = g.qlen > 0 ? g.queue[0] : g.dir;
+      X[n] = hx + DX[d] * (p - 1); Y[n] = hy + DY[d] * (p - 1); n++;
+      X[n] = hx; Y[n] = hy; n++;
+      this.ptOff = 1;
+    } else {
+      X[n] = hx + wrapDelta(g.segX(1) - hx, C) * (1 - p); Y[n] = hy + wrapDelta(g.segY(1) - hy, R) * (1 - p); n++;
+      this.ptOff = 0;
+    }
+    // The tail leaves its cell at the next step unless the snake is growing.
+    const tailSlides = p > 1 && g.growPending === 0;
+    for (let k = 1; k < len; k++) {
       const cx = g.segX(k), cy = g.segY(k);
       ux += wrapDelta(cx - px, C); uy += wrapDelta(cy - py, R);
-      X[n] = ux; Y[n] = uy; n++;
       px = cx; py = cy;
+      if (k === len - 1 && tailSlides) { X[n] = lerp(ux, X[n - 1], p - 1); Y[n] = lerp(uy, Y[n - 1], p - 1); }
+      else { X[n] = ux; Y[n] = uy; }
+      n++;
     }
-    if (g.tailMoved && alpha < 1) {
+    if (p < 1 && g.tailMoved) {
       const tx = ux + wrapDelta(g.prevTailX - px, C), ty = uy + wrapDelta(g.prevTailY - py, R);
-      X[n] = lerp(tx, ux, alpha); Y[n] = lerp(ty, uy, alpha); n++;
+      X[n] = lerp(tx, ux, p); Y[n] = lerp(ty, uy, p); n++;
     }
     return n;
   }
@@ -1424,9 +1450,10 @@ class NeonRenderer {
     if (g) {
       c.globalCompositeOperation = 'lighter';
       c.fillStyle = 'rgba(125,255,106,0.38)';
-      for (let k = Math.max(1, a0); k < Math.min(g.len, n); k++) {
-        if (!g.segFed(k)) continue;
-        c.beginPath(); c.arc(X[k], Y[k], 0.4, 0, TAU); c.fill();
+      for (let k = 1; k < g.len; k++) {
+        const i = k + this.ptOff;
+        if (i < a0 || i >= n || !g.segFed(k)) continue;
+        c.beginPath(); c.arc(X[i], Y[i], 0.4, 0, TAU); c.fill();
       }
       c.globalCompositeOperation = 'source-over';
     }
@@ -1435,7 +1462,7 @@ class NeonRenderer {
       let dx = cnt >= 2 ? X[0] - X[1] : 1, dy = cnt >= 2 ? Y[0] - Y[1] : 0;
       const d = Math.sqrt(dx * dx + dy * dy);
       if (d < 0.05) {
-        const hd = g ? g.headDir() : DIR_RIGHT;
+        const hd = g ? (g.qlen > 0 ? g.queue[0] : g.dir) : DIR_RIGHT;   // head just turned
         dx = DX[hd]; dy = DY[hd];
       } else { dx /= d; dy /= d; }
       const hx = X[0], hy = Y[0];
