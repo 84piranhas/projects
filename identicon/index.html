@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Générateur d'identicons</title>
+<style>
+  :root { --bd:#d9d9de; --mut:#6b6b76; --acc:#2f5bea; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#1d1d22; background:#f6f6f8; }
+  header { padding:14px 22px; border-bottom:1px solid var(--bd); background:#fff; }
+  header h1 { margin:0; font-size:18px; }
+  header p { margin:2px 0 0; color:var(--mut); font-size:12.5px; }
+  main { display:grid; grid-template-columns: 360px 1fr; gap:0; min-height: calc(100vh - 62px); }
+  aside { background:#fff; border-right:1px solid var(--bd); padding:14px 18px 30px; overflow:auto; }
+  section.preview { padding:20px; overflow:auto; }
+  fieldset { border:1px solid var(--bd); border-radius:8px; margin:0 0 12px; padding:8px 12px 10px; }
+  legend { font-weight:600; padding:0 4px; font-size:13px; }
+  label { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:5px 0; font-size:13px; }
+  label.col { flex-direction:column; align-items:stretch; }
+  input[type=number] { width:86px; }
+  input[type=number], select, textarea { font:inherit; padding:3px 6px; border:1px solid var(--bd); border-radius:5px; background:#fff; }
+  select { max-width:200px; }
+  fieldset { min-width:0; }
+  input[type=checkbox] { flex-shrink:0; }
+  textarea { width:100%; min-height:120px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size:13px; }
+  .hint { color:var(--mut); font-size:11.5px; margin:3px 0 0; }
+  .row { display:flex; gap:6px; flex-wrap:wrap; }
+  button { font:inherit; padding:5px 10px; border:1px solid var(--bd); border-radius:6px; background:#fff; cursor:pointer; }
+  button:hover { border-color:#aaa; }
+  button.primary { background:var(--acc); color:#fff; border-color:var(--acc); }
+  .presets button { padding:2px 8px; font-size:12px; }
+  .stage { display:inline-block; background-image: linear-gradient(45deg,#e4e4e8 25%,transparent 25%),linear-gradient(-45deg,#e4e4e8 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#e4e4e8 75%),linear-gradient(-45deg,transparent 75%,#e4e4e8 75%); background-size:16px 16px; background-position:0 0,0 8px,8px -8px,-8px 0; box-shadow:0 1px 4px rgba(0,0,0,.12); }
+  #view { cursor:pointer; display:block; max-width:100%; max-height: calc(100vh - 200px); image-rendering: pixelated; }
+  .info { color:var(--mut); font-size:12.5px; margin:10px 0 0; }
+  .warn { color:#a3460b; }
+  table.hashes { border-collapse:collapse; font-size:12px; margin-top:14px; }
+  table.hashes td, table.hashes th { border-bottom:1px solid #e6e6ea; padding:3px 8px; text-align:left; }
+  table.hashes code { font-size:11.5px; }
+  .sw { display:inline-block; width:12px; height:12px; border-radius:2px; vertical-align:-2px; border:1px solid rgba(0,0,0,.15); }
+  .hidden { display:none !important; }
+  @media (max-width: 820px) { main { grid-template-columns: 1fr; } aside { border-right:0; border-bottom:1px solid var(--bd);} }
+</style>
+</head>
+<body>
+<header>
+  <h1>Générateur d'identicons</h1>
+  <p>Algorithme reproduit à l'identique d'identicon.js 2.3.3 (stewartlord/identicon.js). Tout est calculé localement dans le navigateur.</p>
+</header>
+<main>
+<aside>
+  <fieldset>
+    <legend>Mots</legend>
+    <label class="col">
+      <textarea id="words" spellcheck="false">Papa
+Maman
+Léa
+Hugo</textarea>
+    </label>
+    <p class="hint">Un mot par ligne. Couleurs propres à un mot, facultatives :<br><code>mot ; #premierplan ; #fond</code> (laisser vide pour garder la valeur globale).</p>
+  </fieldset>
+
+  <fieldset>
+    <legend>Hash</legend>
+    <label>Algorithme
+      <select id="algo">
+        <option value="md5">MD5 (usage le plus courant)</option>
+        <option value="sha1">SHA-1</option>
+        <option value="sha256">SHA-256</option>
+        <option value="hex">Aucun : le texte est déjà un hash hexadécimal</option>
+      </select>
+    </label>
+    <label>Mettre en minuscules <input type="checkbox" id="lower"></label>
+    <label>Supprimer les espaces autour <input type="checkbox" id="trim" checked></label>
+    <p class="hint">Le texte est encodé en UTF-8 avant hachage. Pour retrouver vos anciens identicons, il faut le même algorithme et exactement le même texte (casse, accents, espaces).</p>
+  </fieldset>
+
+  <fieldset>
+    <legend>Matrice</legend>
+    <div class="row presets" id="presets"></div>
+    <label>Lignes <input type="number" id="rows" min="1" max="20" value="2"></label>
+    <label>Colonnes <input type="number" id="cols" min="1" max="20" value="2"></label>
+    <label>Espacement entre identicons (px) <input type="number" id="gap" min="0" value="80"></label>
+    <label>Marge extérieure (px) <input type="number" id="pad" min="0" value="80"></label>
+    <label>Fond de l'ensemble
+      <span><input type="color" id="sheetBg" value="#ffffff"> <input type="checkbox" id="sheetTransp" title="Transparent"> transp.</span>
+    </label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Identicon</legend>
+    <label>Taille d'un identicon (px) <input type="number" id="size" min="16" max="8000" value="1000"></label>
+    <label>Marge interne (fraction) <input type="number" id="margin" min="0" max="0.45" step="0.01" value="0.08"></label>
+    <p class="hint">0,08 est la valeur par défaut de la librairie.</p>
+  </fieldset>
+
+  <fieldset>
+    <legend>Couleurs</legend>
+    <label>Thème
+      <select id="theme">
+        <option value="color">Couleurs personnalisées</option>
+        <option value="wob">Blanc sur noir</option>
+        <option value="bow">Noir sur blanc</option>
+      </select>
+    </label>
+    <p class="hint" id="themeHint"></p>
+    <div id="colorOpts">
+    <label>Fond
+      <span><input type="color" id="bg" value="#f0f0f0"> <input type="checkbox" id="bgTransp"> transp.</span>
+    </label>
+    <p class="hint">#f0f0f0 est le gris clair par défaut de la librairie.</p>
+    <label>Premier plan
+      <select id="fgMode">
+        <option value="auto">Dérivé du hash (défaut)</option>
+        <option value="fixed">Couleur fixe</option>
+      </select>
+    </label>
+    <div id="fgAuto">
+      <label>Saturation <input type="number" id="sat" min="0.01" max="1" step="0.05" value="0.7"></label>
+      <label>Luminosité <input type="number" id="bri" min="0.01" max="1" step="0.05" value="0.5"></label>
+    </div>
+    <div id="fgFixed" class="hidden">
+      <label>Couleur <input type="color" id="fg" value="#2f5bea"></label>
+    </div>
+    </div>
+  </fieldset>
+
+  <fieldset id="selBox">
+    <legend>Identicon sélectionné</legend>
+    <p class="hint" id="selNone">Cliquez sur un identicon dans l'aperçu pour lui appliquer des couleurs propres.</p>
+    <div id="selOpts" class="hidden">
+      <p style="margin:2px 0 6px"><b id="selName"></b></p>
+      <label>Premier plan propre <span><input type="checkbox" id="selFgOn"> <input type="color" id="selFg" value="#c0392b"></span></label>
+      <label>Fond propre <span><input type="checkbox" id="selBgOn"> <input type="color" id="selBg" value="#ffffff"></span></label>
+      <div class="row" style="margin-top:6px"><button id="selClear">Retirer ses couleurs propres</button><button id="selClose">Désélectionner</button></div>
+      <p class="hint">Ces couleurs s'appliquent aussi en blanc sur noir et noir sur blanc. Elles sont enregistrées dans la liste des mots (<code>mot ; #premierplan ; #fond</code>).</p>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Légende</legend>
+    <label>Afficher le mot sous l'identicon <input type="checkbox" id="labels"></label>
+    <div id="labelOpts" class="hidden">
+      <label>Couleur du texte <input type="color" id="labelColor" value="#333333"></label>
+      <label>Taille du texte (px) <input type="number" id="labelSize" min="6" value="120"></label>
+      <label>Police
+        <select id="labelFont">
+          <option value="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif">Sans serif</option>
+          <option value="Georgia, 'Times New Roman', serif">Serif</option>
+          <option value="ui-monospace, Menlo, Consolas, monospace">Monospace</option>
+        </select>
+      </label>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Export</legend>
+    <label>Résolution d'impression (dpi) <input type="number" id="dpi" min="72" max="1200" value="300"></label>
+    <div class="row" style="margin-top:8px">
+      <button class="primary" id="dlPng">Exporter PNG</button>
+      <button class="primary" id="dlSvg">Exporter SVG</button>
+    </div>
+    <p class="hint">Le PNG est enregistré à la taille réelle en pixels, avec la résolution (dpi) inscrite dans le fichier. Le SVG est vectoriel, donc net à toute taille.</p>
+  </fieldset>
+  <div class="row"><button id="reset">Réinitialiser les réglages</button></div>
+</aside>
+
+<section class="preview">
+  <div class="stage"><canvas id="view"></canvas></div>
+  <p class="info" id="info"></p>
+  <table class="hashes" id="hashes"></table>
+</section>
+</main>
+
+<script id="core">
+/* ======================================================================
+ * Noyau : hachage + modèle d'identicon fidèle à identicon.js 2.3.3
+ * (https://github.com/stewartlord/identicon.js, licence BSD, Stewart Lord)
+ * ==================================================================== */
+var IdenticonCore = (function () {
+  'use strict';
+
+  function utf8(str) {
+    if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(str);
+    return Uint8Array.from(Buffer.from(str, 'utf8'));
+  }
+  function hex(words, littleEndian) {
+    var s = '';
+    for (var i = 0; i < words.length; i++) {
+      for (var b = 0; b < 4; b++) {
+        var shift = littleEndian ? b * 8 : (3 - b) * 8;
+        var v = (words[i] >>> shift) & 0xff;
+        s += (v < 16 ? '0' : '') + v.toString(16);
+      }
+    }
+    return s;
+  }
+  function pad(bytes, littleEndian) {
+    var len = bytes.length, total = ((len + 8) >> 6) * 64 + 64;
+    var m = new Uint8Array(total);
+    m.set(bytes); m[len] = 0x80;
+    var bitsLo = (len * 8) >>> 0, bitsHi = Math.floor(len / 0x20000000);
+    var dv = new DataView(m.buffer);
+    if (littleEndian) { dv.setUint32(total - 8, bitsLo, true); dv.setUint32(total - 4, bitsHi, true); }
+    else { dv.setUint32(total - 8, bitsHi, false); dv.setUint32(total - 4, bitsLo, false); }
+    return dv;
+  }
+  function rotl(x, n) { return (x << n) | (x >>> (32 - n)); }
+
+  function md5(bytes) {
+    var K = [], S = [7,12,17,22,7,12,17,22,7,12,17,22,7,12,17,22,5,9,14,20,5,9,14,20,5,9,14,20,5,9,14,20,
+                     4,11,16,23,4,11,16,23,4,11,16,23,4,11,16,23,6,10,15,21,6,10,15,21,6,10,15,21,6,10,15,21];
+    for (var i = 0; i < 64; i++) K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) | 0;
+    var dv = pad(bytes, true);
+    var a0 = 0x67452301, b0 = 0xefcdab89 | 0, c0 = 0x98badcfe | 0, d0 = 0x10325476;
+    for (var off = 0; off < dv.byteLength; off += 64) {
+      var M = []; for (var j = 0; j < 16; j++) M[j] = dv.getUint32(off + j * 4, true);
+      var A = a0, B = b0, C = c0, D = d0;
+      for (i = 0; i < 64; i++) {
+        var F, g;
+        if (i < 16) { F = (B & C) | (~B & D); g = i; }
+        else if (i < 32) { F = (D & B) | (~D & C); g = (5 * i + 1) % 16; }
+        else if (i < 48) { F = B ^ C ^ D; g = (3 * i + 5) % 16; }
+        else { F = C ^ (B | ~D); g = (7 * i) % 16; }
+        F = (F + A + K[i] + M[g]) | 0;
+        A = D; D = C; C = B; B = (B + rotl(F, S[i])) | 0;
+      }
+      a0 = (a0 + A) | 0; b0 = (b0 + B) | 0; c0 = (c0 + C) | 0; d0 = (d0 + D) | 0;
+    }
+    return hex([a0, b0, c0, d0], true);
+  }
+
+  function sha1(bytes) {
+    var dv = pad(bytes, false);
+    var h = [0x67452301, 0xefcdab89|0, 0x98badcfe|0, 0x10325476, 0xc3d2e1f0|0];
+    var W = new Int32Array(80);
+    for (var off = 0; off < dv.byteLength; off += 64) {
+      for (var t = 0; t < 16; t++) W[t] = dv.getInt32(off + t * 4, false);
+      for (t = 16; t < 80; t++) W[t] = rotl(W[t-3] ^ W[t-8] ^ W[t-14] ^ W[t-16], 1);
+      var a = h[0], b = h[1], c = h[2], d = h[3], e = h[4];
+      for (t = 0; t < 80; t++) {
+        var f, k;
+        if (t < 20) { f = (b & c) | (~b & d); k = 0x5a827999; }
+        else if (t < 40) { f = b ^ c ^ d; k = 0x6ed9eba1; }
+        else if (t < 60) { f = (b & c) | (b & d) | (c & d); k = 0x8f1bbcdc|0; }
+        else { f = b ^ c ^ d; k = 0xca62c1d6|0; }
+        var tmp = (rotl(a, 5) + f + e + k + W[t]) | 0;
+        e = d; d = c; c = rotl(b, 30); b = a; a = tmp;
+      }
+      h[0] = (h[0]+a)|0; h[1] = (h[1]+b)|0; h[2] = (h[2]+c)|0; h[3] = (h[3]+d)|0; h[4] = (h[4]+e)|0;
+    }
+    return hex(h, false);
+  }
+
+  var K256 = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+    0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+    0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+    0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+    0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+    0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+    0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  function sha256(bytes) {
+    var dv = pad(bytes, false);
+    var h = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19].map(function(x){return x|0;});
+    var W = new Int32Array(64);
+    function rotr(x, n) { return (x >>> n) | (x << (32 - n)); }
+    for (var off = 0; off < dv.byteLength; off += 64) {
+      for (var t = 0; t < 16; t++) W[t] = dv.getInt32(off + t * 4, false);
+      for (t = 16; t < 64; t++) {
+        var s0 = rotr(W[t-15], 7) ^ rotr(W[t-15], 18) ^ (W[t-15] >>> 3);
+        var s1 = rotr(W[t-2], 17) ^ rotr(W[t-2], 19) ^ (W[t-2] >>> 10);
+        W[t] = (W[t-16] + s0 + W[t-7] + s1) | 0;
+      }
+      var a=h[0],b=h[1],c=h[2],d=h[3],e=h[4],f=h[5],g=h[6],hh=h[7];
+      for (t = 0; t < 64; t++) {
+        var S1 = rotr(e,6) ^ rotr(e,11) ^ rotr(e,25);
+        var ch = (e & f) ^ (~e & g);
+        var t1 = (hh + S1 + ch + K256[t] + W[t]) | 0;
+        var S0 = rotr(a,2) ^ rotr(a,13) ^ rotr(a,22);
+        var mj = (a & b) ^ (a & c) ^ (b & c);
+        var t2 = (S0 + mj) | 0;
+        hh = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+      }
+      h[0]=(h[0]+a)|0;h[1]=(h[1]+b)|0;h[2]=(h[2]+c)|0;h[3]=(h[3]+d)|0;h[4]=(h[4]+e)|0;h[5]=(h[5]+f)|0;h[6]=(h[6]+g)|0;h[7]=(h[7]+hh)|0;
+    }
+    return hex(h, false);
+  }
+
+  function hashText(text, algo) {
+    if (algo === 'hex') return String(text).toLowerCase();
+    var b = utf8(text);
+    if (algo === 'sha1') return sha1(b);
+    if (algo === 'sha256') return sha256(b);
+    return md5(b);
+  }
+
+  // Copie conforme de Identicon.prototype.hsl2rgb (identicon.js 2.3.3)
+  function hsl2rgb(h, s, b) {
+    h *= 6;
+    s = [
+      b += s *= b < .5 ? b : 1 - b,
+      b - h % 1 * s * 2,
+      b -= s *= 2,
+      b,
+      b + h % 1 * s,
+      b + s
+    ];
+    return [
+      s[ ~~h    % 6 ] * 255,
+      s[ (h|16) % 6 ] * 255,
+      s[ (h|8)  % 6 ] * 255
+    ];
+  }
+
+  /* Reproduit le constructeur + render() d'identicon.js.
+   * Retourne la géométrie (entiers) et les couleurs brutes (flottants, comme la librairie). */
+  function model(hash, opt) {
+    opt = opt || {};
+    if (typeof hash !== 'string' || hash.length < 15) throw new Error('Hash d\'au moins 15 caractères requis');
+    var size = opt.size || 64;
+    var marginF = opt.margin !== undefined ? opt.margin : 0.08;
+    var background = opt.background || [240, 240, 240, 255];
+    var hue = parseInt(hash.substr(-7), 16) / 0xfffffff;
+    var sat = opt.saturation || 0.7, bri = opt.brightness || 0.5;
+    var foreground = opt.foreground || hsl2rgb(hue, sat, bri);
+
+    var baseMargin = Math.floor(size * marginF),
+        cell = Math.floor((size - (baseMargin * 2)) / 5),
+        margin = Math.floor((size - cell * 5) / 2);
+
+    var rects = []; // dans l'ordre exact de la librairie
+    for (var i = 0; i < 15; i++) {
+      var on = !(parseInt(hash.charAt(i), 16) % 2); // pair => premier plan
+      if (i < 5) {
+        rects.push({x: 2 * cell + margin, y: i * cell + margin, on: on});
+      } else if (i < 10) {
+        rects.push({x: 1 * cell + margin, y: (i - 5) * cell + margin, on: on});
+        rects.push({x: 3 * cell + margin, y: (i - 5) * cell + margin, on: on});
+      } else {
+        rects.push({x: 0 * cell + margin, y: (i - 10) * cell + margin, on: on});
+        rects.push({x: 4 * cell + margin, y: (i - 10) * cell + margin, on: on});
+      }
+    }
+    return { hash: hash, size: size, cell: cell, margin: margin, foreground: foreground, background: background, rects: rects };
+  }
+
+  // Couleurs telles que les écrit chaque sortie de la librairie :
+  // PNGlib tronque (opérations binaires), le SVG arrondit (Math.round).
+  function rgbaPng(c) { var a = c[3] >= 0 ? c[3] : 255; return [c[0] | 0, c[1] | 0, c[2] | 0, a | 0]; }
+  function rgbaSvg(c) {
+    var v = [c[0], c[1], c[2]].map(Math.round);
+    v.push((c[3] >= 0) && (c[3] <= 255) ? c[3] / 255 : 1);
+    return 'rgba(' + v.join(',') + ')';
+  }
+
+  // Reproduit Svg.getDump() de la librairie, caractère pour caractère (sert aux tests de fidélité).
+  function svgLikeLibrary(m) {
+    var fg = rgbaSvg(m.foreground), bg = rgbaSvg(m.background), stroke = m.size * 0.005;
+    var xml = "<svg xmlns='http://www.w3.org/2000/svg' width='" + m.size + "' height='" + m.size + "'"
+      + " style='background-color:" + bg + ";'>"
+      + "<g style='fill:" + fg + "; stroke:" + fg + "; stroke-width:" + stroke + ";'>";
+    for (var i = 0; i < m.rects.length; i++) {
+      var r = m.rects[i];
+      var color = r.on ? fg : bg;
+      if (color == bg) continue; // même comportement que la librairie
+      xml += "<rect  x='" + r.x + "' y='" + r.y + "' width='" + m.cell + "' height='" + m.cell + "'/>";
+    }
+    return xml + "</g></svg>";
+  }
+
+  // Tampon RGBA équivalent à celui de PNGlib (pour les tests de fidélité et le rendu PNG).
+  function rasterize(m) {
+    var s = m.size, buf = new Uint8ClampedArray(s * s * 4);
+    var fg = rgbaPng(m.foreground), bg = rgbaPng(m.background);
+    for (var p = 0; p < s * s; p++) buf.set(bg, p * 4);
+    m.rects.forEach(function (r) {
+      var c = r.on ? fg : bg;
+      for (var x = r.x; x < r.x + m.cell; x++)
+        for (var y = r.y; y < r.y + m.cell; y++)
+          if (x >= 0 && y >= 0 && x < s && y < s) buf.set(c, (y * s + x) * 4);
+    });
+    return buf;
+  }
+
+  return { md5: md5, sha1: sha1, sha256: sha256, hashText: hashText, hsl2rgb: hsl2rgb, model: model,
+           rgbaPng: rgbaPng, rgbaSvg: rgbaSvg, svgLikeLibrary: svgLikeLibrary, rasterize: rasterize };
+})();
+if (typeof module !== 'undefined') module.exports = IdenticonCore;
+</script>
+
+<script>
+(function () {
+  'use strict';
+  var C = IdenticonCore;
+  var $ = function (id) { return document.getElementById(id); };
+  var FIELDS = ['words','algo','lower','trim','rows','cols','gap','pad','sheetBg','sheetTransp','size','margin',
+                'theme','bg','bgTransp','fgMode','sat','bri','fg','labels','labelColor','labelSize','labelFont','dpi'];
+  var STORE = 'identicon-generator-v1';
+  var defaults = {};
+  FIELDS.forEach(function (f) { var el = $(f); defaults[f] = el.type === 'checkbox' ? el.checked : el.value; });
+
+  function load() {
+    try {
+      var s = JSON.parse(localStorage.getItem(STORE) || '{}');
+      FIELDS.forEach(function (f) { if (f in s) { var el = $(f); if (el.type === 'checkbox') el.checked = s[f]; else el.value = s[f]; } });
+    } catch (e) {}
+  }
+  function save() {
+    var s = {};
+    FIELDS.forEach(function (f) { var el = $(f); s[f] = el.type === 'checkbox' ? el.checked : el.value; });
+    try { localStorage.setItem(STORE, JSON.stringify(s)); } catch (e) {}
+  }
+
+  function hexToRgba(h, transparent) {
+    h = h.replace('#', '');
+    if (h.length === 3) h = h.split('').map(function (c) { return c + c; }).join('');
+    return [parseInt(h.substr(0, 2), 16), parseInt(h.substr(2, 2), 16), parseInt(h.substr(4, 2), 16), transparent ? 0 : 255];
+  }
+  function validHex(s) { return /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.test(s || ''); }
+  function num(id, def) { var v = parseFloat($(id).value); return isFinite(v) ? v : def; }
+
+  function settings() {
+    var rows = Math.max(1, Math.round(num('rows', 1))), cols = Math.max(1, Math.round(num('cols', 1)));
+    return {
+      algo: $('algo').value, lower: $('lower').checked, trim: $('trim').checked,
+      rows: rows, cols: cols, gap: Math.max(0, Math.round(num('gap', 0))), pad: Math.max(0, Math.round(num('pad', 0))),
+      sheetBg: $('sheetBg').value, sheetTransp: $('sheetTransp').checked,
+      size: Math.max(16, Math.round(num('size', 64))), margin: Math.min(0.45, Math.max(0, num('margin', 0.08))),
+      bg: hexToRgba($('bg').value, $('bgTransp').checked),
+      fgMode: $('fgMode').value, sat: num('sat', 0.7), bri: num('bri', 0.5), fg: hexToRgba($('fg').value),
+      labels: $('labels').checked, labelColor: $('labelColor').value,
+      labelSize: Math.max(6, Math.round(num('labelSize', 40))), labelFont: $('labelFont').value,
+      dpi: Math.max(1, Math.round(num('dpi', 300))),
+      theme: $('theme').value
+    };
+  }
+  // Thèmes monochromes : imposent fond et premier plan des identicons, le fond de la planche et la couleur de légende.
+  function applyTheme(st) {
+    if (st.theme !== 'wob' && st.theme !== 'bow') return st;
+    var white = [255, 255, 255, 255], black = [0, 0, 0, 255], dark = st.theme === 'wob';
+    st.bg = dark ? black : white;
+    st.fgMode = 'fixed'; st.fg = dark ? white : black;
+    st.sheetBg = dark ? '#000000' : '#ffffff'; st.sheetTransp = false;
+    st.labelColor = dark ? '#ffffff' : '#000000';
+    st.mono = true;
+    return st;
+  }
+
+  function parseEntries(st) {
+    var lines = $('words').value.split(/\r?\n/), out = [];
+    lines.forEach(function (line, li) { if (line.trim() !== '') out.push({ line: line, li: li }); });
+    return out.map(function (o) {
+      var line = o.line;
+      var parts = line.split(';');
+      var text = parts[0];
+      if (st.trim) text = text.trim();
+      if (st.lower) text = text.toLowerCase();
+      var fgOv = (parts[1] || '').trim(), bgOv = (parts[2] || '').trim();
+      var e = { text: text, error: null, li: o.li, raw: parts[0].trim(), fgOv: validHex(fgOv) ? fgOv : '', bgOv: validHex(bgOv) ? bgOv : '' };
+      try {
+        e.hash = C.hashText(text, st.algo);
+        if (st.algo === 'hex' && !/^[0-9a-f]{15,}$/.test(e.hash)) throw new Error('hash hexadécimal de 15 caractères minimum attendu');
+        var opt = { size: st.size, margin: st.margin, background: st.bg };
+        if (validHex(bgOv)) opt.background = hexToRgba(bgOv[0] === '#' ? bgOv : '#' + bgOv, false);
+        if (validHex(fgOv)) opt.foreground = hexToRgba(fgOv[0] === '#' ? fgOv : '#' + fgOv);
+        else if (st.fgMode === 'fixed') opt.foreground = st.fg;
+        else { opt.saturation = st.sat; opt.brightness = st.bri; }
+        e.model = C.model(e.hash, opt);
+      } catch (err) { e.error = err.message || String(err); }
+      return e;
+    });
+  }
+
+  function layout(st) {
+    var labelH = st.labels ? Math.round(st.labelSize * 1.6) : 0;
+    var cellH = st.size + labelH;
+    return {
+      labelH: labelH,
+      width: st.pad * 2 + st.cols * st.size + (st.cols - 1) * st.gap,
+      height: st.pad * 2 + st.rows * cellH + (st.rows - 1) * st.gap,
+      pos: function (idx) {
+        var r = Math.floor(idx / st.cols), c = idx % st.cols;
+        return { x: st.pad + c * (st.size + st.gap), y: st.pad + r * (cellH + st.gap) };
+      }
+    };
+  }
+
+  function drawSheet(canvas, st, entries, highlight) {
+    var L = layout(st);
+    canvas.width = L.width; canvas.height = L.height;
+    var ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, L.width, L.height);
+    if (!st.sheetTransp) { ctx.fillStyle = st.sheetBg; ctx.fillRect(0, 0, L.width, L.height); }
+    var n = Math.min(entries.length, st.rows * st.cols);
+    for (var i = 0; i < n; i++) {
+      var e = entries[i], p = L.pos(i);
+      if (e.model) {
+        // Pixels identiques à PNGlib (couleurs tronquées), composés sur le fond de la planche.
+        var img = new ImageData(C.rasterize(e.model), e.model.size, e.model.size);
+        var tmp = document.createElement('canvas'); tmp.width = tmp.height = e.model.size;
+        tmp.getContext('2d').putImageData(img, 0, 0);
+        ctx.drawImage(tmp, p.x, p.y);
+      }
+      if (st.labels) {
+        ctx.fillStyle = st.labelColor;
+        ctx.font = st.labelSize + 'px ' + st.labelFont;
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(e.text, p.x + st.size / 2, p.y + st.size + L.labelH / 2);
+      }
+    }
+    if (highlight != null && highlight < n) { // repère de sélection : aperçu uniquement, jamais exporté
+      var hp = L.pos(highlight), w = Math.max(4, Math.round(L.width / 250));
+      ctx.save(); ctx.lineWidth = w; ctx.setLineDash([w * 3, w * 2]);
+      ctx.strokeStyle = '#2f5bea'; ctx.strokeRect(hp.x - w * 1.5, hp.y - w * 1.5, st.size + w * 3, st.size + L.labelH + w * 3);
+      ctx.restore();
+    }
+    return L;
+  }
+
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+  function buildSvg(st, entries) {
+    var L = layout(st);
+    var out = ['<?xml version="1.0" encoding="UTF-8"?>',
+      '<svg xmlns="http://www.w3.org/2000/svg" width="' + L.width + '" height="' + L.height + '" viewBox="0 0 ' + L.width + ' ' + L.height + '">'];
+    if (!st.sheetTransp) out.push('<rect width="100%" height="100%" fill="' + st.sheetBg + '"/>');
+    var n = Math.min(entries.length, st.rows * st.cols);
+    for (var i = 0; i < n; i++) {
+      var e = entries[i], p = L.pos(i), m = e.model;
+      out.push('<g transform="translate(' + p.x + ' ' + p.y + ')">');
+      if (m) {
+        var fg = C.rgbaSvg(m.foreground), bg = C.rgbaSvg(m.background), stroke = m.size * 0.005;
+        out.push('<title>' + esc(e.text) + ' (' + m.hash + ')</title>');
+        out.push('<rect width="' + m.size + '" height="' + m.size + '" fill="' + bg + '"/>');
+        // Mêmes rectangles et même contour (size × 0,005) que la sortie SVG de la librairie.
+        out.push('<g fill="' + fg + '" stroke="' + fg + '" stroke-width="' + stroke + '">');
+        m.rects.forEach(function (r) {
+          if (r.on) out.push('<rect x="' + r.x + '" y="' + r.y + '" width="' + m.cell + '" height="' + m.cell + '"/>');
+        });
+        out.push('</g>');
+      }
+      if (st.labels) {
+        out.push('<text x="' + (st.size / 2) + '" y="' + (st.size + L.labelH / 2) + '" text-anchor="middle" dominant-baseline="central" font-family="' +
+          esc(st.labelFont) + '" font-size="' + st.labelSize + '" fill="' + st.labelColor + '">' + esc(e.text) + '</text>');
+      }
+      out.push('</g>');
+    }
+    out.push('</svg>');
+    return out.join('\n');
+  }
+
+  // ---- PNG avec chunk pHYs (résolution d'impression) ----
+  var CRC = (function () { var t = []; for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(bytes) { var c = 0xffffffff; for (var i = 0; i < bytes.length; i++) c = CRC[(c ^ bytes[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+  function withDpi(buf, dpi) {
+    var src = new Uint8Array(buf);
+    var ppm = Math.round(dpi / 0.0254);
+    var chunk = new Uint8Array(21), dv = new DataView(chunk.buffer);
+    dv.setUint32(0, 9); chunk.set([0x70, 0x48, 0x59, 0x73], 4); // "pHYs"
+    dv.setUint32(8, ppm); dv.setUint32(12, ppm); chunk[16] = 1;
+    dv.setUint32(17, crc32(chunk.subarray(4, 17)));
+    var at = 8 + 25; // après la signature et le chunk IHDR
+    var out = new Uint8Array(src.length + chunk.length);
+    out.set(src.subarray(0, at)); out.set(chunk, at); out.set(src.subarray(at), at + chunk.length);
+    return out;
+  }
+
+  function download(blob, name) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  }
+  function fileBase(st) { return 'identicons_' + st.rows + 'x' + st.cols + '_' + st.size + 'px'; }
+
+  var current = {}, selected = null;
+  function norm(h) { h = h.replace('#', ''); if (h.length === 3) h = h.split('').map(function (c) { return c + c; }).join(''); return '#' + h.toLowerCase(); }
+  function showSelection(entries) {
+    var e = selected != null ? entries[selected] : null;
+    $('selNone').classList.toggle('hidden', !!e); $('selOpts').classList.toggle('hidden', !e);
+    if (!e) return;
+    $('selName').textContent = (selected + 1) + '. ' + e.text;
+    $('selFgOn').checked = !!e.fgOv; $('selBgOn').checked = !!e.bgOv;
+    if (e.fgOv) $('selFg').value = norm(e.fgOv);
+    else if (e.model) { var f = C.rgbaPng(e.model.foreground); $('selFg').value = '#' + f.slice(0, 3).map(function (v) { return (v < 16 ? '0' : '') + v.toString(16); }).join(''); }
+    if (e.bgOv) $('selBg').value = norm(e.bgOv);
+    else if (e.model) { var b = C.rgbaPng(e.model.background); $('selBg').value = '#' + b.slice(0, 3).map(function (v) { return (v < 16 ? '0' : '') + v.toString(16); }).join(''); }
+  }
+  function writeSelection(clear) {
+    var e = current.entries && current.entries[selected]; if (!e) return;
+    var lines = $('words').value.split(/\r?\n/);
+    var fg = !clear && $('selFgOn').checked ? $('selFg').value : '';
+    var bg = !clear && $('selBgOn').checked ? $('selBg').value : '';
+    lines[e.li] = e.raw + (fg || bg ? ' ; ' + fg + (bg ? ' ; ' + bg : '') : '');
+    $('words').value = lines.join('\n');
+    render();
+  }
+  function render() {
+    save();
+    var st = applyTheme(settings());
+    $('colorOpts').classList.toggle('hidden', !!st.mono);
+    ['sheetBg', 'sheetTransp', 'labelColor'].forEach(function (id) { $(id).disabled = !!st.mono; });
+    $('themeHint').textContent = st.mono ? 'Le thème impose le fond, le premier plan, le fond de la planche et la couleur de la légende. Les couleurs propres à un identicon restent appliquées.' : '';
+    $('fgAuto').classList.toggle('hidden', st.fgMode !== 'auto');
+    $('fgFixed').classList.toggle('hidden', st.fgMode !== 'fixed');
+    $('labelOpts').classList.toggle('hidden', !st.labels);
+    var entries = parseEntries(st);
+    var cap0 = st.rows * st.cols;
+    if (selected != null && (selected >= entries.length || selected >= cap0)) selected = null;
+    var L = drawSheet($('view'), st, entries, selected);
+    current.L = L;
+    showSelection(entries);
+    current.st = st; current.entries = entries;
+
+    var cap = st.rows * st.cols, msgs = [];
+    var cm = function (px) { return (px / st.dpi * 2.54).toFixed(1).replace('.', ','); };
+    msgs.push('Ensemble : ' + L.width + ' × ' + L.height + ' px, soit ' + cm(L.width) + ' × ' + cm(L.height) + ' cm à ' + st.dpi + ' dpi. ' +
+              'Un identicon : ' + cm(st.size) + ' cm de côté.');
+    if (entries.length > cap) msgs.push('<span class="warn">' + (entries.length - cap) + ' mot(s) au-delà de la matrice ' + st.rows + '×' + st.cols + ' ne sont pas affichés.</span>');
+    if (entries.length < cap) msgs.push((cap - entries.length) + ' case(s) vide(s).');
+    if (L.width * L.height > 268e6 || Math.max(L.width, L.height) > 16384) msgs.push('<span class="warn">Image très grande : certains navigateurs refuseront de l\'exporter en PNG. Réduisez la taille ou utilisez le SVG.</span>');
+    $('info').innerHTML = msgs.join(' ');
+
+    var rowsH = ['<tr><th>#</th><th>Texte haché</th><th>Hash (' + st.algo.toUpperCase() + ')</th><th>Premier plan</th></tr>'];
+    entries.forEach(function (e, i) {
+      var sw = e.model ? '<span class="sw" style="background:' + C.rgbaSvg(e.model.foreground) + '"></span> ' + C.rgbaSvg(e.model.foreground) : '';
+      rowsH.push('<tr><td>' + (i + 1) + '</td><td><code>' + esc(JSON.stringify(e.text)) + '</code></td><td>' +
+        (e.error ? '<span class="warn">' + esc(e.error) + '</span>' : '<code>' + e.hash + '</code>') + '</td><td>' + sw + '</td></tr>');
+    });
+    $('hashes').innerHTML = rowsH.join('');
+  }
+
+  // Préréglages de matrice
+  [[1,1],[1,2],[2,1],[2,2],[2,3],[3,2],[3,3],[1,4],[4,4]].forEach(function (rc) {
+    var b = document.createElement('button'); b.textContent = rc[0] + '×' + rc[1];
+    b.onclick = function () { $('rows').value = rc[0]; $('cols').value = rc[1]; render(); };
+    $('presets').appendChild(b);
+  });
+
+  FIELDS.forEach(function (f) { $(f).addEventListener('input', render); $(f).addEventListener('change', render); });
+
+  $('view').addEventListener('click', function (ev) {
+    var cv = $('view'), r = cv.getBoundingClientRect();
+    var x = (ev.clientX - r.left) * cv.width / r.width, y = (ev.clientY - r.top) * cv.height / r.height;
+    var st = current.st, L = current.L, hit = null;
+    var n = Math.min(current.entries.length, st.rows * st.cols);
+    for (var i = 0; i < n; i++) { var p = L.pos(i); if (x >= p.x && x < p.x + st.size && y >= p.y && y < p.y + st.size + L.labelH) hit = i; }
+    selected = hit; render();
+  });
+  ['selFgOn', 'selBgOn'].forEach(function (id) { $(id).addEventListener('change', function () { writeSelection(false); }); });
+  $('selFg').addEventListener('input', function () { $('selFgOn').checked = true; writeSelection(false); });
+  $('selBg').addEventListener('input', function () { $('selBgOn').checked = true; writeSelection(false); });
+  $('selClear').onclick = function () { writeSelection(true); };
+  $('selClose').onclick = function () { selected = null; render(); };
+
+  $('dlSvg').onclick = function () {
+    var svg = buildSvg(current.st, current.entries);
+    download(new Blob([svg], { type: 'image/svg+xml' }), fileBase(current.st) + '.svg');
+  };
+  $('dlPng').onclick = function () {
+    var c = document.createElement('canvas');
+    drawSheet(c, current.st, current.entries);
+    c.toBlob(function (blob) {
+      if (!blob) { alert('Le navigateur n\'a pas pu produire le PNG (image trop grande ?).'); return; }
+      blob.arrayBuffer().then(function (ab) {
+        download(new Blob([withDpi(ab, current.st.dpi)], { type: 'image/png' }), fileBase(current.st) + '_' + current.st.dpi + 'dpi.png');
+      });
+    }, 'image/png');
+  };
+  $('reset').onclick = function () {
+    FIELDS.forEach(function (f) { var el = $(f); if (el.type === 'checkbox') el.checked = defaults[f]; else el.value = defaults[f]; });
+    render();
+  };
+
+  load();
+  render();
+})();
+</script>
+</body>
+</html>
