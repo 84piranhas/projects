@@ -165,7 +165,7 @@ Hugo</textarea>
   <fieldset>
     <legend>Partage</legend>
     <div class="row"><button class="primary" id="copyLink">Copier le lien</button><span class="hint" id="copyMsg" style="align-self:center"></span></div>
-    <p class="hint">L'adresse de la page contient en permanence les mots, les couleurs et tous les réglages qui diffèrent des valeurs par défaut. Ouvrir ce lien restaure exactement la planche. Ces informations sont placées après le signe <code>#</code> : elles ne sont jamais envoyées au serveur.</p>
+    <p class="hint">L'adresse de la page contient en permanence les mots, les couleurs et tous les réglages. Au clic, le lien est reconstruit à partir des champs tels qu'ils sont saisis, puis relu pour contrôle avant d'être copié. Ouvrir ce lien restaure exactement la planche. Ces informations sont placées après le signe <code>#</code> : elles ne sont jamais envoyées au serveur.</p>
   </fieldset>
   <div class="row"><button id="reset">Réinitialiser les réglages</button></div>
 </aside>
@@ -412,11 +412,13 @@ if (typeof module !== 'undefined') module.exports = IdenticonCore;
   var FONTS = { sans: 0, serif: 1, mono: 2 };
   function setField(f, v) { var el = $(f); if (el.type === 'checkbox') el.checked = (v === true || v === '1' || v === 'true'); else el.value = v; }
   function getField(f) { var el = $(f); return el.type === 'checkbox' ? el.checked : el.value; }
+  // Tous les paramètres sont écrits explicitement (pas seulement ceux qui diffèrent des valeurs par défaut),
+  // pour qu'un lien reste exact même si les valeurs par défaut de la page changent un jour.
   function encodeUrl() {
     var q = new URLSearchParams();
+    q.set('v', '1');
     FIELDS.forEach(function (f) {
       var v = getField(f);
-      if (v === defaults[f]) return;
       if (f === 'labelFont') { v = Object.keys(FONTS)[$(f).selectedIndex]; }
       else if (typeof v === 'boolean') v = v ? '1' : '0';
       else if (/^#[0-9a-f]{6}$/i.test(v)) v = v.slice(1);
@@ -438,6 +440,22 @@ if (typeof module !== 'undefined') module.exports = IdenticonCore;
     if (any) FIELDS.forEach(function (f) { if (!q.has(KEYS[f])) setField(f, defaults[f]); });
     return any;
   }
+  // Relit un lien et vérifie qu'il redonne exactement chaque champ tel qu'il est saisi à l'écran.
+  function verifyLink(hash) {
+    var q = new URLSearchParams(hash), bad = [];
+    FIELDS.forEach(function (f) {
+      var el = $(f), v = q.get(KEYS[f]);
+      if (v === null) { bad.push(f); return; }
+      var ok;
+      if (f === 'labelFont') ok = FONTS[v] === el.selectedIndex;
+      else if (el.type === 'checkbox') ok = (v === '1') === el.checked;
+      else if (el.type === 'color') ok = ('#' + v).toLowerCase() === el.value.toLowerCase();
+      else ok = v === el.value;
+      if (!ok) bad.push(f);
+    });
+    return bad;
+  }
+  function baseUrl() { return location.href.split('#')[0]; }
   function updateUrl() {
     var h = encodeUrl();
     try { history.replaceState(null, '', location.pathname + location.search + (h ? '#' + h : '')); } catch (e) {}
@@ -716,9 +734,15 @@ if (typeof module !== 'undefined') module.exports = IdenticonCore;
     }, 'image/png');
   };
   $('copyLink').onclick = function () {
-    updateUrl();
-    var url = location.href, msg = $('copyMsg');
-    var done = function () { msg.textContent = 'Lien copié.'; setTimeout(function () { msg.textContent = ''; }, 2500); };
+    // Le lien est construit à l'instant du clic, directement depuis les champs (saisie en cours comprise),
+    // puis relu pour contrôle avant d'être copié.
+    if (document.activeElement && document.activeElement !== $('copyLink')) document.activeElement.blur();
+    render();
+    var hash = encodeUrl(), bad = verifyLink(hash), msg = $('copyMsg');
+    if (bad.length) { msg.innerHTML = '<span class="warn">Lien non copié : contrôle en échec (' + bad.join(', ') + ').</span>'; return; }
+    var url = baseUrl() + '#' + hash;
+    var nWords = $('words').value.split(/\r?\n/).filter(function (l) { return l.trim() !== ''; }).length;
+    var done = function () { msg.textContent = 'Lien copié et vérifié : ' + nWords + ' mot(s), ' + FIELDS.length + ' réglages.'; setTimeout(function () { msg.textContent = ''; }, 4000); };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { prompt('Copiez ce lien :', url); });
     else prompt('Copiez ce lien :', url);
   };
