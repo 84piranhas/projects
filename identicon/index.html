@@ -162,6 +162,11 @@ Hugo</textarea>
     </div>
     <p class="hint">Le PNG est enregistré à la taille réelle en pixels, avec la résolution (dpi) inscrite dans le fichier. Le SVG est vectoriel, donc net à toute taille.</p>
   </fieldset>
+  <fieldset>
+    <legend>Partage</legend>
+    <div class="row"><button class="primary" id="copyLink">Copier le lien</button><span class="hint" id="copyMsg" style="align-self:center"></span></div>
+    <p class="hint">L'adresse de la page contient en permanence les mots, les couleurs et tous les réglages qui diffèrent des valeurs par défaut. Ouvrir ce lien restaure exactement la planche. Ces informations sont placées après le signe <code>#</code> : elles ne sont jamais envoyées au serveur.</p>
+  </fieldset>
   <div class="row"><button id="reset">Réinitialiser les réglages</button></div>
 </aside>
 
@@ -400,7 +405,47 @@ if (typeof module !== 'undefined') module.exports = IdenticonCore;
   var defaults = {};
   FIELDS.forEach(function (f) { var el = $(f); defaults[f] = el.type === 'checkbox' ? el.checked : el.value; });
 
+  // Clés courtes pour l'URL partageable
+  var KEYS = { words:'w', algo:'h', lower:'lc', trim:'tr', rows:'r', cols:'c', gap:'g', pad:'p', sheetBg:'sb', sheetTransp:'st',
+               size:'s', margin:'m', theme:'t', bg:'bg', bgTransp:'bt', fgMode:'fm', sat:'sa', bri:'br', fg:'fg',
+               labels:'l', labelColor:'lco', labelSize:'ls', labelFont:'lf', dpi:'d' };
+  var FONTS = { sans: 0, serif: 1, mono: 2 };
+  function setField(f, v) { var el = $(f); if (el.type === 'checkbox') el.checked = (v === true || v === '1' || v === 'true'); else el.value = v; }
+  function getField(f) { var el = $(f); return el.type === 'checkbox' ? el.checked : el.value; }
+  function encodeUrl() {
+    var q = new URLSearchParams();
+    FIELDS.forEach(function (f) {
+      var v = getField(f);
+      if (v === defaults[f]) return;
+      if (f === 'labelFont') { v = Object.keys(FONTS)[$(f).selectedIndex]; }
+      else if (typeof v === 'boolean') v = v ? '1' : '0';
+      else if (/^#[0-9a-f]{6}$/i.test(v)) v = v.slice(1);
+      q.set(KEYS[f], v);
+    });
+    return q.toString();
+  }
+  function loadUrl() {
+    var h = location.hash.replace(/^#/, '');
+    if (!h) return false;
+    var q = new URLSearchParams(h), any = false;
+    FIELDS.forEach(function (f) {
+      if (!q.has(KEYS[f])) return;
+      var v = q.get(KEYS[f]); any = true;
+      if (f === 'labelFont') { if (v in FONTS) $(f).selectedIndex = FONTS[v]; return; }
+      if ($(f).type === 'color' && /^[0-9a-f]{6}$/i.test(v)) v = '#' + v;
+      setField(f, v);
+    });
+    if (any) FIELDS.forEach(function (f) { if (!q.has(KEYS[f])) setField(f, defaults[f]); });
+    return any;
+  }
+  function updateUrl() {
+    var h = encodeUrl();
+    try { history.replaceState(null, '', location.pathname + location.search + (h ? '#' + h : '')); } catch (e) {}
+  }
+  window.addEventListener('hashchange', function () { if (location.hash.replace(/^#/, '') !== encodeUrl()) { loadUrl(); render(); } });
+
   function load() {
+    if (loadUrl()) return; // un lien partagé l'emporte sur les réglages enregistrés localement
     try {
       var s = JSON.parse(localStorage.getItem(STORE) || '{}');
       FIELDS.forEach(function (f) { if (f in s) { var el = $(f); if (el.type === 'checkbox') el.checked = s[f]; else el.value = s[f]; } });
@@ -599,6 +644,7 @@ if (typeof module !== 'undefined') module.exports = IdenticonCore;
   }
   function render() {
     save();
+    updateUrl();
     var st = applyTheme(settings());
     $('colorOpts').classList.toggle('hidden', !!st.mono);
     ['sheetBg', 'sheetTransp', 'labelColor'].forEach(function (id) { $(id).disabled = !!st.mono; });
@@ -668,6 +714,13 @@ if (typeof module !== 'undefined') module.exports = IdenticonCore;
         download(new Blob([withDpi(ab, current.st.dpi)], { type: 'image/png' }), fileBase(current.st) + '_' + current.st.dpi + 'dpi.png');
       });
     }, 'image/png');
+  };
+  $('copyLink').onclick = function () {
+    updateUrl();
+    var url = location.href, msg = $('copyMsg');
+    var done = function () { msg.textContent = 'Lien copié.'; setTimeout(function () { msg.textContent = ''; }, 2500); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { prompt('Copiez ce lien :', url); });
+    else prompt('Copiez ce lien :', url);
   };
   $('reset').onclick = function () {
     FIELDS.forEach(function (f) { var el = $(f); if (el.type === 'checkbox') el.checked = defaults[f]; else el.value = defaults[f]; });
