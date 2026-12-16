@@ -19,8 +19,13 @@ Page statique, sans serveur ni dépendance : `index.html` + `core.js` (géométr
 - Réglage « Montrer le contour réel » (menu) : *après chaque essai* (par défaut), ou *quand je le
   demande* — seul le pourcentage s’affiche, le contour réel attend le bouton **Voir la réponse**
   (touche R, ou depuis le bilan) et se cache de nouveau à l’essai suivant.
-- Le pourcentage et la moyenne s’affichent sous la zone de dessin, jamais par-dessus ; les messages
-  (trait ouvert, morceaux tracés) prennent la place de la liste des essais pendant le tracé.
+- Le pourcentage et la moyenne s’affichent sous la zone de dessin. Le pourcentage s’affiche aussi
+  en grand sur la feuille, dans un espace libre à côté du dessin : tout ce qui est visible (traces,
+  avec leur intérieur, et contour réel s’il est montré) est peint au quart de la résolution avec une
+  marge de 14 px, et la place libre la plus proche du dessin est retenue, de préférence hors de son
+  rectangle englobant, au-dessus ou à droite à égalité. Il se replace quand le contour réel apparaît
+  ou disparaît, quand on choisit un autre essai ou qu’on redimensionne, et se cache pendant le tracé.
+  Les messages (trait ouvert, morceaux tracés) prennent la place de la liste des essais.
 - Trois affichages des traces :
   - **Récents** : l’opacité décroît avec l’âge (× 0,55 par essai) ;
   - **Meilleurs** : même décroissance, selon le rang du pourcentage ;

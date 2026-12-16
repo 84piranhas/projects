@@ -58,6 +58,14 @@
   /* ---------- stage */
   #stage { position: relative; flex: 1; min-height: 0; background: var(--paper); }
   #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+  /* Big score: placed by placeBig() in free space next to the drawing, never over it. */
+  #big {
+    position: absolute; left: 0; top: 0; min-width: 160px; padding: 6px 14px 8px; border-radius: 14px; text-align: center;
+    background: color-mix(in srgb, var(--surface) 90%, transparent); border: 1px solid var(--border); box-shadow: var(--shadow);
+    pointer-events: none; transition: left .3s ease, top .3s ease;
+  }
+  #big b { display: block; font-size: 44px; line-height: 1.05; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  #big span { display: block; font-size: 13px; color: var(--muted); white-space: nowrap; }
 
   /* ---------- footer */
   #bottom {
@@ -149,6 +157,8 @@
     .legend { display: none; }
     .seg button { padding: 7px 8px; }
     .stat { min-width: 76px; }
+    #big { min-width: 130px; padding: 4px 12px 6px; }
+    #big b { font-size: 34px; }
     .stat b { font-size: 19px; }
     .panel { padding: 18px 16px 14px; }
     .panel h2 { font-size: 26px; }
@@ -169,6 +179,7 @@
 
   <main id="stage">
     <canvas id="cv" aria-label="Zone de dessin : tracez le contour au doigt ou à la souris"></canvas>
+    <div id="big" hidden aria-hidden="true"><b>—</b><span></span></div>
   </main>
 
   <footer id="bottom">
@@ -544,6 +555,67 @@ function render() {
     ctx.font = '14px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
     ctx.fillText(subject.r.length > 1 ? `${subject.r.length} morceaux · nord en haut` : 'd’un seul trait · nord en haut', W / 2, H / 2 + 12);
   }
+
+  placeBig();
+}
+
+// The big score goes where nothing is drawn: everything visible (traces with their filled
+// inside, the real outline if shown) is painted at quarter scale with a clearance band, and
+// the free box closest to the drawing wins, preferably beside it rather than in a gap inside
+// its bounding box, and above or to the right when distances tie. If the sheet is full, the
+// least covered spot is used.
+const big = $('#big'), occ = document.createElement('canvas'), octx = occ.getContext('2d', { willReadFrequently: true });
+function placeBig() {
+  if (!subject || phase !== 'result' || !attempts[focus]) { big.hidden = true; return; }
+  const wasHidden = big.hidden;
+  big.hidden = false;
+  const K = 0.25, CLEAR = 14, EDGE = 10;
+  const ow = Math.ceil(W * K), oh = Math.ceil(H * K);
+  if (occ.width !== ow || occ.height !== oh) { occ.width = ow; occ.height = oh; }
+  octx.setTransform(1, 0, 0, 1, 0, 0); octx.clearRect(0, 0, ow, oh);
+  octx.setTransform(K, 0, 0, K, 0, 0);
+  octx.fillStyle = octx.strokeStyle = '#000'; octx.lineWidth = 2 * CLEAR; octx.lineJoin = octx.lineCap = 'round';
+  const paint = (rings, t) => {
+    octx.beginPath();
+    for (const r of rings) {
+      octx.moveTo(X(r[0] * t.s + t.tx), Y(r[1] * t.s + t.ty));
+      for (let i = 2; i < r.length; i += 2) octx.lineTo(X(r[i] * t.s + t.tx), Y(r[i + 1] * t.s + t.ty));
+      octx.closePath();
+    }
+    octx.fill('nonzero'); octx.stroke();
+  };
+  if (showRef) paint(ref.rings, attempts[focus].t);
+  const ID = { s: 1, tx: 0, ty: 0 };
+  for (const a of attempts) paint(a.strokes, ID);
+  const data = octx.getImageData(0, 0, ow, oh).data;
+  // Summed-area table of covered cells, and their bounding box.
+  const SW = ow + 1, S = new Int32Array(SW * (oh + 1));
+  let x0 = ow, y0 = oh, x1 = -1, y1 = -1;
+  for (let y = 0; y < oh; y++) {
+    let row = 0;
+    for (let x = 0; x < ow; x++) {
+      const c = data[(y * ow + x) * 4 + 3] > 0 ? 1 : 0;
+      if (c) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      row += c;
+      S[(y + 1) * SW + x + 1] = S[y * SW + x + 1] + row;
+    }
+  }
+  const w = Math.ceil(big.offsetWidth * K), h = Math.ceil(big.offsetHeight * K), e = Math.ceil(EDGE * K);
+  if (w + 2 * e > ow || h + 2 * e > oh) { big.hidden = true; return; }
+  const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+  let bx = e, by = e, bc = Infinity;
+  for (let y = e; y + h <= oh - e; y++) {
+    for (let x = e; x + w <= ow - e; x++) {
+      const covered = S[(y + h) * SW + x + w] - S[y * SW + x + w] - S[(y + h) * SW + x] + S[y * SW + x];
+      const dx = Math.max(0, x0 - (x + w), x - x1), dy = Math.max(0, y0 - (y + h), y - y1);
+      const cost = covered * 1e4 + (dx === 0 && dy === 0 ? 1e3 : 0) + Math.hypot(dx, dy)
+        + (y + h / 2 > my ? 3 : 0) + (x + w / 2 < mx ? 1.5 : 0);
+      if (cost < bc) { bc = cost; bx = x; by = y; }
+    }
+  }
+  if (wasHidden) big.style.transition = 'none';
+  big.style.left = Math.round(bx / K) + 'px'; big.style.top = Math.round(by / K) + 'px';
+  if (wasHidden) { void big.offsetWidth; big.style.transition = ''; }
 }
 
 /* ------------------------------------------------------------ 6. interface */
@@ -567,18 +639,21 @@ function setLast(big, small) {
   el.querySelector('b').textContent = big; el.querySelector('span').textContent = small;
 }
 
-// Score of attempt i in the footer, counting up when it is new.
+// Score of attempt i, in the footer and in big on the sheet, counting up when it is new.
 let countUp = 0;
 function showScore(i, animate) {
-  const a = attempts[i], el = $('#last'), b = el.querySelector('b');
+  const a = attempts[i], el = $('#last'), st = stats();
+  const nums = [el.querySelector('b'), big.querySelector('b')];
   cancelAnimationFrame(countUp);
   setLast(pct(a.score), i === attempts.length - 1 ? `essai ${i + 1} · dernier` : `essai ${i + 1}`);
+  big.querySelector('span').textContent = `essai ${i + 1}` + (st.n > 1 && i === st.bestAt ? ' · meilleur' : '');
+  nums[1].textContent = pct(a.score);
   if (!animate) return;
   el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
   const t0 = performance.now();
   const step = now => {
     const u = Math.min(1, (now - t0) / 600);
-    b.textContent = pct(a.score * (1 - Math.pow(1 - u, 3)));
+    for (const b of nums) b.textContent = pct(a.score * (1 - Math.pow(1 - u, 3)));
     if (u < 1) countUp = requestAnimationFrame(step);
   };
   countUp = requestAnimationFrame(step);
