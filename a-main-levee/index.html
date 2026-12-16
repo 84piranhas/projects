@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f7f5f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141311" media="(prefers-color-scheme: dark)">
+<title>À main levée · Dessinez de mémoire</title>
+<meta name="description" content="Dessinez de mémoire le contour d’un pays, d’une île, d’une ville ou d’un département ; le vrai contour se place sur votre tracé, avec un pourcentage.">
+<style>
+  :root {
+    --bg: #f7f5f0; --paper: #fbfaf6; --surface: #ffffff; --text: #1d1b18; --muted: #6b665d;
+    --border: #e4e0d6; --accent: #c4552d; --accent-ink: #ffffff; --ink: #1f2a44; --ref: #c4552d;
+    --shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.08);
+    --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px);
+    --safe-l: env(safe-area-inset-left, 0px); --safe-r: env(safe-area-inset-right, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141311; --paper: #191816; --surface: #1f1e1b; --text: #ece8df; --muted: #a29d92;
+      --border: #2f2d29; --accent: #e87a52; --accent-ink: #141311; --ink: #e9e4d8; --ref: #e87a52;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.4);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; overscroll-behavior: none;
+  }
+  button, input { font: inherit; color: inherit; }
+  button { touch-action: manipulation; cursor: pointer; }
+  [hidden] { display: none !important; }
+
+  #app { position: fixed; inset: 0; display: flex; flex-direction: column; }
+
+  /* ---------- header */
+  #top {
+    display: flex; align-items: center; gap: 10px;
+    padding: calc(8px + var(--safe-t)) calc(12px + var(--safe-r)) 8px calc(12px + var(--safe-l));
+    border-bottom: 1px solid var(--border); background: var(--bg);
+  }
+  .subject { flex: 1; min-width: 0; }
+  .eyebrow { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+  #subj-name { margin: 0; font-size: 21px; line-height: 1.2; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #subj-note { margin: 0; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .btn {
+    border: 1px solid var(--border); background: var(--surface); border-radius: 10px;
+    padding: 7px 12px; font-size: 14px; font-weight: 600; white-space: nowrap;
+  }
+  .btn:hover { border-color: var(--muted); }
+  .btn:focus-visible, .chip:focus-visible, .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn.icon { padding: 7px 10px; }
+  .btn[disabled] { opacity: .4; cursor: default; }
+
+  /* ---------- stage */
+  #stage { position: relative; flex: 1; min-height: 0; background: var(--paper); }
+  #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+  #pop {
+    position: absolute; left: 50%; top: 12px; transform: translateX(-50%);
+    padding: 6px 16px 8px; border-radius: 14px; text-align: center; pointer-events: auto; cursor: pointer;
+    background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid var(--border); box-shadow: var(--shadow);
+    transition: opacity .25s ease;
+  }
+  #pop .pct { font-size: 40px; font-weight: 700; line-height: 1.05; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  #pop .sub { font-size: 13px; color: var(--muted); }
+  #hint {
+    position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); max-width: calc(100% - 24px);
+    padding: 6px 12px; border-radius: 10px; font-size: 13px; text-align: center; color: var(--text);
+    background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--border); pointer-events: none;
+  }
+  #busy {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 8px 14px; border-radius: 99px;
+    background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); font-weight: 600; pointer-events: none;
+  }
+
+  /* ---------- footer */
+  #bottom {
+    border-top: 1px solid var(--border); background: var(--bg);
+    padding: 8px calc(12px + var(--safe-r)) calc(8px + var(--safe-b)) calc(12px + var(--safe-l));
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  #avg { flex: none; min-width: 108px; }
+  #avg b { display: block; font-size: 20px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  #avg span { font-size: 12px; color: var(--muted); }
+  #chips { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+  #chips::-webkit-scrollbar { display: none; }
+  .chip {
+    flex: none; border: 1px solid var(--border); background: var(--surface); border-radius: 99px;
+    padding: 3px 10px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--muted);
+  }
+  .chip b { color: var(--text); font-weight: 600; }
+  .chip.focus { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+  .chip.best::after { content: " ★"; color: var(--accent); }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--surface); flex: none; }
+  .seg button { border: 0; background: none; padding: 7px 10px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .seg button + button { border-left: 1px solid var(--border); }
+  .seg button[aria-checked="true"] { background: var(--ink); color: var(--paper); }
+  .spacer { flex: 1; }
+  .legend { display: flex; gap: 12px; font-size: 12px; color: var(--muted); }
+  .legend i { display: inline-block; width: 16px; height: 0; border-top: 2.5px solid var(--ink); vertical-align: middle; margin-right: 5px; }
+  .legend i.ref { border-color: var(--ref); }
+
+  /* ---------- overlays */
+  .overlay {
+    position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; overflow: auto;
+    padding: calc(16px + var(--safe-t)) calc(16px + var(--safe-r)) calc(16px + var(--safe-b)) calc(16px + var(--safe-l));
+    background: color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+  }
+  .panel {
+    position: relative; width: min(600px, 100%); max-height: 100%; overflow: auto; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); padding: 22px 22px 18px;
+  }
+  .panel.small { width: min(440px, 100%); }
+  .panel h2 { margin: 2px 0 8px; font-size: 30px; line-height: 1.1; letter-spacing: -.02em; }
+  .lead { margin: 0 0 14px; color: var(--muted); }
+  .close { position: absolute; top: 12px; right: 12px; }
+  .cats { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+  .cats button {
+    border: 1px solid var(--border); background: var(--surface); border-radius: 99px; padding: 4px 11px; font-size: 13px;
+  }
+  .cats button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .cats button small { opacity: .7; }
+  .go { display: flex; gap: 8px; margin-bottom: 12px; }
+  .go .btn { padding: 10px 16px; font-size: 15px; }
+  #search {
+    width: 100%; border: 1px solid var(--border); border-radius: 10px; padding: 9px 12px; background: var(--bg);
+  }
+  #search:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  #list { list-style: none; margin: 8px 0 14px; padding: 0; max-height: 38vh; overflow: auto; border: 1px solid var(--border); border-radius: 10px; }
+  #list li + li { border-top: 1px solid var(--border); }
+  #list button {
+    width: 100%; display: flex; align-items: baseline; gap: 8px; text-align: left; border: 0; background: none; padding: 8px 12px;
+  }
+  #list button:hover, #list button:focus-visible { background: var(--bg); outline: none; }
+  #list .n { font-weight: 600; }
+  #list .k { flex: 1; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #list .s { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 600; }
+  #list .empty { padding: 10px 12px; color: var(--muted); }
+  details { border-top: 1px solid var(--border); padding: 8px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  details p, details li { color: var(--muted); font-size: 14px; }
+  details ul { padding-left: 18px; margin: 6px 0; }
+  .foot { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+  .foot a { color: inherit; }
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
+  .kpis div { border: 1px solid var(--border); border-radius: 12px; padding: 10px; text-align: center; }
+  .kpis b { display: block; font-size: 26px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .kpis span { font-size: 12px; color: var(--muted); }
+  #sum-detail { color: var(--muted); margin: 0 0 14px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  @media (max-width: 560px) {
+    #subj-name { font-size: 18px; }
+    .legend { display: none; }
+    .seg button { padding: 7px 8px; }
+    #avg { min-width: 92px; }
+    #avg b { font-size: 18px; }
+    .panel { padding: 18px 16px 14px; }
+    .panel h2 { font-size: 26px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <button class="btn icon" id="btn-menu" aria-label="Choisir un sujet" title="Choisir un sujet">☰</button>
+    <div class="subject">
+      <p class="eyebrow" id="subj-cat">Dessinez de mémoire</p>
+      <h1 id="subj-name">À main levée</h1>
+      <p id="subj-note"></p>
+    </div>
+    <button class="btn" id="btn-end">Terminer</button>
+  </header>
+
+  <main id="stage">
+    <canvas id="cv" aria-label="Zone de dessin : tracez le contour au doigt ou à la souris"></canvas>
+    <div id="pop" hidden role="status" title="Masquer"><div class="pct">—</div><div class="sub"></div></div>
+    <div id="hint" hidden role="status"></div>
+    <div id="busy" hidden>Calcul…</div>
+  </main>
+
+  <footer id="bottom">
+    <div class="row">
+      <div id="avg"><b>—</b><span>moyenne</span></div>
+      <div id="chips" role="list" aria-label="Essais"></div>
+    </div>
+    <div class="row">
+      <div class="seg" role="radiogroup" aria-label="Transparence des traces">
+        <button role="radio" data-mode="age" title="Les traces s’estompent avec l’âge : la plus récente est la plus nette">Récents</button>
+        <button role="radio" data-mode="best" title="La trace au meilleur pourcentage est la plus nette">Meilleurs</button>
+        <button role="radio" data-mode="local" title="Chaque trace est nette là où elle suit le vrai contour, pâle ailleurs">Local</button>
+      </div>
+      <div class="legend" aria-hidden="true"><span><i></i>vos traces</span><span><i class="ref"></i>contour réel</span></div>
+      <span class="spacer"></span>
+      <button class="btn" id="btn-clear" hidden title="Effacer le tracé en cours (Échap)">Effacer</button>
+      <button class="btn" id="btn-eye" hidden title="Afficher ou masquer le contour réel (R)">Masquer</button>
+      <button class="btn primary" id="btn-ok" hidden title="Valider le dessin (Entrée)">Valider</button>
+    </div>
+  </footer>
+</div>
+
+<div id="menu" class="overlay" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="menu-title">
+    <button class="btn icon close" id="menu-close" aria-label="Fermer" hidden>✕</button>
+    <p class="eyebrow">Jeu de mémoire</p>
+    <h2 id="menu-title">À main levée</h2>
+    <p class="lead">Dessinez de mémoire, au doigt ou à la souris, le contour d’un pays, d’une île, d’une ville… Le vrai contour se pose alors sur votre dessin, à la bonne échelle, avec un pourcentage. Recommencez autant que vous voulez : vos traces restent et la moyenne s’affiche.</p>
+    <div class="cats" id="cats" role="group" aria-label="Catégories"></div>
+    <div class="go"><button class="btn primary" id="btn-random">Un sujet au hasard</button></div>
+    <input id="search" type="search" placeholder="Ou cherchez : Italie, Finistère, Texas…" aria-label="Chercher un sujet" autocomplete="off">
+    <ul id="list" aria-label="Sujets"></ul>
+    <details>
+      <summary>Comment jouer</summary>
+      <ul>
+        <li>Tracez le contour d’un seul trait, nord en haut, à la taille et à l’endroit que vous voulez. En levant le doigt, le dessin est refermé et noté.</li>
+        <li>Pour un sujet en plusieurs morceaux (îles), tracez chaque morceau puis appuyez sur <b>Valider</b>.</li>
+        <li>Un trait resté ouvert peut être repris depuis son extrémité.</li>
+        <li>Redessinez pour un nouvel essai : le contour réel se cache, vos traces restent. Touchez un essai pour revoir son contour réel.</li>
+        <li>Trois affichages des traces : <b>Récents</b> (les anciennes s’estompent), <b>Meilleurs</b> (la mieux notée est la plus nette), <b>Local</b> (chaque trace est nette là où elle suit le vrai contour).</li>
+        <li>Clavier : Entrée valide, Échap efface le tracé en cours, R montre ou cache le contour réel, 1 2 3 changent l’affichage.</li>
+      </ul>
+    </details>
+    <details>
+      <summary>Comment le pourcentage est calculé</summary>
+      <p>Le contour réel est d’abord posé sur votre dessin : déplacé et agrandi ou réduit (sans rotation ni miroir) pour lui correspondre au mieux.</p>
+      <p>Les deux contours sont ensuite comparés point par point, tout le long. Un point compte pleinement s’il est sur l’autre contour, de moins en moins à mesure qu’il s’en écarte, et plus du tout au-delà de 5 % de la taille de la forme. On fait la moyenne sur votre trait (avez-vous dessiné des choses qui n’existent pas ?) et sur le contour réel (avez-vous oublié des morceaux ?) ; le pourcentage combine les deux (moyenne harmonique).</p>
+      <p>Repères, mesurés sur dix sujets : un simple cercle obtient 23 à 51 % ; une forme reconnaissable mais grossière, 45 à 81 % ; une forme fidèle aux détails adoucis, 69 à 94 %. Les sujets aux contours simples (Chili, Colorado) sont plus faciles que les côtes découpées (Grèce, Norvège).</p>
+    </details>
+    <details>
+      <summary>Sources et projection</summary>
+      <ul>
+        <li>Pays, continents et îles : <a href="https://www.naturalearthdata.com/">Natural Earth</a> 4.1 au 1/10 000 000 (domaine public), via world-atlas.</li>
+        <li>Régions, départements et Paris : IGN Admin Express COG 2018, via france-geojson (Licence ouverte).</li>
+        <li>États américains, Washington et Manhattan : US Census Bureau, limites cartographiques 2017 (domaine public), via us-atlas.</li>
+        <li>Chaque forme est vue « depuis l’espace », centrée sur elle (projection orthographique), nord en haut. Seul le contour extérieur compte : lacs et enclaves sont remplis ; les petites îles et les territoires lointains sont écartés.</li>
+      </ul>
+    </details>
+    <p class="foot"><a href="../">← Tous les projets 84piranhas</a></p>
+  </div>
+</div>
+
+<div id="summary" class="overlay" hidden>
+  <div class="panel small" role="dialog" aria-modal="true" aria-labelledby="sum-title">
+    <p class="eyebrow">Bilan</p>
+    <h2 id="sum-title">—</h2>
+    <div class="kpis">
+      <div><b id="sum-avg">—</b><span>moyenne</span></div>
+      <div><b id="sum-best">—</b><span>meilleur</span></div>
+      <div><b id="sum-n">—</b><span>essais</span></div>
+    </div>
+    <p id="sum-detail"></p>
+    <div class="actions">
+      <button class="btn primary" id="sum-next">Sujet suivant</button>
+      <button class="btn" id="sum-pick">Choisir un sujet</button>
+      <button class="btn" id="sum-continue">Continuer</button>
+    </div>
+  </div>
+</div>
+
+<script src="core.js"></script>
+<script src="shapes.js"></script>
+<script>
+(function () {
+'use strict';
+
+/* =====================================================================
+   À MAIN LEVÉE
+     1. Data and saved preferences
+     2. State
+     3. Canvas and coordinates (drawings are kept in "virtual" units:
+        offsets from the canvas centre divided by its smaller side, so
+        they survive resizes and rotations)
+     4. Input: strokes, continuation of open strokes, validation
+     5. Rendering: reference, traces in the three transparency modes
+     6. Interface: header, footer, menu, summary, keyboard
+   ===================================================================== */
+
+const $ = s => document.querySelector(s);
+const pct = x => Math.round(x * 100) + ' %';
+
+/* ------------------------------------------------------------ 1. data */
+
+const SH = window.SHAPES;
+const CAT = Object.fromEntries(SH.cats.map(c => [c.id, c.nom]));
+const BY_ID = new Map(SH.list.map(s => [s.id, s]));
+const collator = new Intl.Collator('fr', { sensitivity: 'base' });
+const fold = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+const STORE = 'a-main-levee.v1';
+const prefs = (() => {
+  let p = {};
+  try { p = JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) { /* private mode */ }
+  return {
+    mode: ['age', 'best', 'local'].includes(p.mode) ? p.mode : 'age',
+    cats: Array.isArray(p.cats) && p.cats.length ? p.cats.filter(c => CAT[c]) : ['pays'],
+    best: p.best && typeof p.best === 'object' ? p.best : {},
+    recent: Array.isArray(p.recent) ? p.recent : [],
+  };
+})();
+function save() { try { localStorage.setItem(STORE, JSON.stringify(prefs)); } catch (e) { /* ignore */ } }
+
+/* ------------------------------------------------------------ 2. state */
+
+let subject = null, ref = null;
+let attempts = [];   // { strokes: [Float64Array], credits: [Float64Array], t, score }
+let pending = [];    // strokes of the attempt in progress: { pts: number[], closed }
+let current = null;  // stroke under the finger
+let focus = -1;      // attempt whose real outline is shown
+let phase = 'draw';  // 'draw' (real outline hidden) | 'result'
+let showRef = true;
+
+/* ------------------------------------------------------------ 3. canvas */
+
+const stage = $('#stage'), cv = $('#cv'), ctx = cv.getContext('2d');
+let W = 1, H = 1, DPR = 1, U = 1, CX = 0, CY = 0;
+let colors = {};
+
+function readColors() {
+  const cs = getComputedStyle(document.documentElement);
+  for (const k of ['paper', 'ink', 'ref', 'muted']) colors[k] = cs.getPropertyValue('--' + k).trim();
+}
+function resize() {
+  const r = stage.getBoundingClientRect();
+  W = Math.max(1, r.width); H = Math.max(1, r.height);
+  DPR = Math.min(window.devicePixelRatio || 1, 3);
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  U = Math.min(W, H); CX = W / 2; CY = H / 2;
+  draw();
+}
+const X = v => CX + v * U, Y = v => CY + v * U;
+function pos(e) {
+  const r = cv.getBoundingClientRect();
+  return [(e.clientX - r.left - CX) / U, (e.clientY - r.top - CY) / U];
+}
+function bbox(pts) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let i = 0; i < pts.length; i += 2) {
+    if (pts[i] < x0) x0 = pts[i]; if (pts[i] > x1) x1 = pts[i];
+    if (pts[i + 1] < y0) y0 = pts[i + 1]; if (pts[i + 1] > y1) y1 = pts[i + 1];
+  }
+  return { w: x1 - x0, h: y1 - y0 };
+}
+
+/* ------------------------------------------------------------ 4. input */
+
+cv.addEventListener('pointerdown', e => {
+  if (!subject || current || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  e.preventDefault();
+  try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+  if (phase === 'result') { phase = 'draw'; $('#pop').hidden = true; }
+  hint('');
+  const [x, y] = pos(e);
+  const last = pending[pending.length - 1];
+  if (last && !last.closed) {
+    const n = last.pts.length;
+    if (Math.hypot(x - last.pts[n - 2], y - last.pts[n - 1]) * U < 30) {
+      pending.pop();
+      current = last; current.pointer = e.pointerId; current.pts.push(x, y);
+      updateControls(); draw();
+      return;
+    }
+  }
+  current = { pts: [x, y], pointer: e.pointerId, closed: false };
+  updateControls(); draw();
+});
+
+cv.addEventListener('pointermove', e => {
+  if (!current || e.pointerId !== current.pointer) return;
+  const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+  for (const ev of (list.length ? list : [e])) {
+    const [x, y] = pos(ev), p = current.pts, n = p.length;
+    if (Math.hypot(x - p[n - 2], y - p[n - 1]) * U >= 1.5) p.push(x, y);
+  }
+  draw();
+});
+
+function endStroke(e) {
+  if (!current || e.pointerId !== current.pointer) return;
+  const s = current; current = null;
+  const b = bbox(s.pts), diag = Math.hypot(b.w, b.h) * U;
+  if (diag < 6) { updateControls(); draw(); return; } // a tap, not a stroke
+  const n = s.pts.length;
+  const gap = Math.hypot(s.pts[0] - s.pts[n - 2], s.pts[1] - s.pts[n - 1]) * U;
+  s.closed = gap <= Math.max(24, 0.25 * diag);
+  pending.push(s);
+  const parts = subject.r.length;
+  if (parts === 1 && s.closed && pending.length === 1) { validate(); return; }
+  if (!s.closed) hint('Contour ouvert : reprenez-le depuis son extrémité, ou Validez (il sera refermé).');
+  else if (parts > 1) hint(`${pending.length} morceau${pending.length > 1 ? 'x' : ''} tracé${pending.length > 1 ? 's' : ''} : continuez, ou Validez quand vous avez fini.`);
+  else hint('Plusieurs traits : Validez quand vous avez fini.');
+  updateControls(); draw();
+}
+cv.addEventListener('pointerup', endStroke);
+cv.addEventListener('pointercancel', endStroke);
+
+function clearPending() {
+  pending = []; current = null; hint('');
+  if (attempts.length) { phase = 'result'; }
+  updateControls(); draw();
+}
+
+let validating = false;
+function validate() {
+  if (!pending.length || validating) return;
+  const strokes = pending.map(s => Float64Array.from(s.pts));
+  const rings = strokes.map(p => Core.strokeRing(Core.simplifyLine(p, 0.6 / U)));
+  const P = Core.prepare(rings);
+  if (Core.moments(P).a * U * U < 400) {
+    pending = [];
+    hint('Dessin trop petit ou trop plat : tracez un contour fermé, plus grand.');
+    updateControls(); draw();
+    return;
+  }
+  validating = true; $('#busy').hidden = false;
+  setTimeout(() => {
+    let t = null;
+    try { t = Core.align(P, ref); } catch (err) { console.error(err); }
+    validating = false; $('#busy').hidden = true;
+    if (!t) { pending = []; hint('Ce dessin n’a pas pu être noté. Réessayez.'); updateControls(); draw(); return; }
+    attempts.push({ strokes, credits: strokes.map(p => Core.credits(p, ref, t)), t, score: t.score });
+    pending = []; focus = attempts.length - 1; phase = 'result'; showRef = true;
+    if (!(prefs.best[subject.id] >= t.score)) { prefs.best[subject.id] = +t.score.toFixed(4); save(); }
+    hint('');
+    showPop(focus, true);
+    updateControls(); renderChips(); draw();
+  }, 30);
+}
+
+/* ------------------------------------------------------------ 5. rendering */
+
+let raf = 0;
+function draw() { if (!raf) raf = requestAnimationFrame(render); }
+
+function tracePath(pts, close) {
+  ctx.beginPath();
+  ctx.moveTo(X(pts[0]), Y(pts[1]));
+  for (let i = 2; i < pts.length; i += 2) ctx.lineTo(X(pts[i]), Y(pts[i + 1]));
+  if (close) ctx.closePath();
+}
+
+function alphas() {
+  const n = attempts.length, a = new Array(n);
+  if (prefs.mode === 'best') {
+    attempts.map((_, i) => i).sort((p, q) => attempts[q].score - attempts[p].score)
+      .forEach((i, rank) => { a[i] = Math.max(0.07, Math.pow(0.55, rank)); });
+  } else {
+    for (let i = 0; i < n; i++) a[i] = Math.max(0.07, Math.pow(0.55, n - 1 - i));
+  }
+  return a;
+}
+
+// One trace whose opacity varies along it, by how close each stretch is to the real
+// outline. Credits are smoothed along the trace, then drawn as runs of equal opacity
+// with butt caps, so that runs do not overlap into darker beads.
+function drawLocal(pts, cr, dim, width) {
+  const n = pts.length >> 1, LEVELS = 10, K = 3;
+  if (n < 2) return;
+  const sm = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    let sum = 0;
+    for (let d = -K; d <= K; d++) sum += cr[(i + d + n) % n];
+    sm[i] = sum / (2 * K + 1);
+  }
+  const level = i => Math.min(LEVELS - 1, Math.floor((sm[i] + sm[(i + 1) % n]) / 2 * LEVELS));
+  const run = (a, b, lv) => { // segments a .. b-1, segment i joining points i and i+1
+    ctx.globalAlpha = dim * (0.07 + 0.93 * Math.pow((lv + 0.5) / LEVELS, 1.3));
+    ctx.beginPath();
+    ctx.moveTo(X(pts[2 * a]), Y(pts[2 * a + 1]));
+    for (let i = a + 1; i <= b; i++) ctx.lineTo(X(pts[2 * (i % n)]), Y(pts[2 * (i % n) + 1]));
+    ctx.stroke();
+  };
+  ctx.lineWidth = width; ctx.lineCap = 'butt';
+  let start = 0, lv = level(0);
+  for (let i = 1; i < n; i++) {
+    const l = level(i);
+    if (l !== lv) { run(start, i, lv); start = i; lv = l; }
+  }
+  run(start, n, lv);
+  ctx.lineCap = 'round';
+}
+
+function render() {
+  raf = 0;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = colors.paper; ctx.fillRect(0, 0, W, H);
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+
+  if (!subject) return;
+  const drawing = phase === 'draw';
+
+  // Real outline of the focused attempt, under the traces.
+  if (!drawing && showRef && attempts[focus]) {
+    const t = attempts[focus].t;
+    ctx.beginPath();
+    for (const r of ref.rings) {
+      ctx.moveTo(X(r[0] * t.s + t.tx), Y(r[1] * t.s + t.ty));
+      for (let i = 2; i < r.length; i += 2) ctx.lineTo(X(r[i] * t.s + t.tx), Y(r[i + 1] * t.s + t.ty));
+      ctx.closePath();
+    }
+    ctx.fillStyle = colors.ref; ctx.globalAlpha = 0.13; ctx.fill('nonzero');
+    ctx.strokeStyle = colors.ref; ctx.globalAlpha = 0.95; ctx.lineWidth = 2; ctx.stroke();
+  }
+
+  // Previous attempts.
+  const a = alphas(), dim = drawing ? 0.75 : 1;
+  ctx.strokeStyle = colors.ink;
+  attempts.forEach((at, k) => {
+    const isFocus = !drawing && k === focus;
+    const width = isFocus ? 3 : 2.2;
+    if (prefs.mode === 'local') {
+      at.strokes.forEach((p, i) => drawLocal(p, at.credits[i], dim, width));
+    } else {
+      ctx.globalAlpha = dim * (isFocus ? Math.max(a[k], 0.65) : a[k]);
+      ctx.lineWidth = width;
+      for (const p of at.strokes) { tracePath(p, true); ctx.stroke(); }
+    }
+  });
+
+  // Attempt in progress.
+  ctx.globalAlpha = 1; ctx.lineWidth = 3; ctx.strokeStyle = colors.ink;
+  for (const s of pending) { tracePath(s.pts, s.closed); ctx.stroke(); }
+  const open = [...pending.filter(s => !s.closed), ...(current ? [current] : [])];
+  for (const s of open) {
+    if (s !== current) { tracePath(s.pts, false); ctx.stroke(); }
+    else { tracePath(s.pts, false); ctx.stroke(); }
+    const n = s.pts.length;
+    ctx.fillStyle = colors.ink;
+    ctx.beginPath(); ctx.arc(X(s.pts[0]), Y(s.pts[1]), 3.5, 0, 2 * Math.PI); ctx.fill();
+    if (s !== current) { ctx.beginPath(); ctx.arc(X(s.pts[n - 2]), Y(s.pts[n - 1]), 5, 0, 2 * Math.PI); ctx.fill(); }
+  }
+
+  // Invitation on an empty sheet.
+  if (!attempts.length && !pending.length && !current) {
+    ctx.globalAlpha = 1; ctx.fillStyle = colors.muted; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '600 17px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText('Dessinez ici, de mémoire', W / 2, H / 2 - 12);
+    ctx.font = '14px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    ctx.fillText(subject.r.length > 1 ? `${subject.r.length} morceaux · nord en haut` : 'd’un seul trait · nord en haut', W / 2, H / 2 + 12);
+  }
+}
+
+/* ------------------------------------------------------------ 6. interface */
+
+function hint(text) { const h = $('#hint'); h.textContent = text; h.hidden = !text; }
+
+function stats() {
+  const n = attempts.length;
+  if (!n) return null;
+  const scores = attempts.map(a => a.score);
+  const best = Math.max(...scores);
+  return { n, avg: scores.reduce((s, x) => s + x, 0) / n, best, bestAt: scores.indexOf(best) };
+}
+
+let popTimer = 0, popHide = 0;
+function showPop(i, animate) {
+  const pop = $('#pop'), st = stats(), a = attempts[i];
+  pop.hidden = false;
+  clearTimeout(popHide);
+  popHide = setTimeout(() => { pop.hidden = true; }, 4500);
+  pop.querySelector('.sub').textContent = attempts.length > 1
+    ? `Essai ${i + 1} · moyenne ${pct(st.avg)} sur ${st.n} essais`
+    : 'Premier essai · redessinez pour faire mieux';
+  const el = pop.querySelector('.pct');
+  cancelAnimationFrame(popTimer);
+  if (!animate) { el.textContent = pct(a.score); return; }
+  const t0 = performance.now();
+  const step = now => {
+    const u = Math.min(1, (now - t0) / 600), e = 1 - Math.pow(1 - u, 3);
+    el.textContent = pct(a.score * e);
+    if (u < 1) popTimer = requestAnimationFrame(step);
+  };
+  popTimer = requestAnimationFrame(step);
+}
+$('#pop').addEventListener('click', () => { $('#pop').hidden = true; });
+
+function renderChips() {
+  const box = $('#chips'), st = stats();
+  box.textContent = '';
+  attempts.forEach((a, i) => {
+    const b = document.createElement('button');
+    b.className = 'chip' + (phase === 'result' && i === focus ? ' focus' : '') + (attempts.length > 1 && i === st.bestAt ? ' best' : '');
+    b.setAttribute('role', 'listitem');
+    b.title = `Essai ${i + 1} : revoir le contour réel posé sur ce dessin`;
+    b.innerHTML = `${i + 1} · <b>${Math.round(a.score * 100)}</b>`;
+    b.addEventListener('click', () => {
+      if (pending.length || current) return;
+      focus = i; phase = 'result'; showRef = true;
+      showPop(i, false); updateControls(); renderChips(); draw();
+    });
+    box.appendChild(b);
+  });
+  const sel = box.querySelector('.focus') || box.lastElementChild;
+  if (sel) sel.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  $('#avg').innerHTML = st
+    ? `<b>${pct(st.avg)}</b><span>moyenne · ${st.n} essai${st.n > 1 ? 's' : ''}</span>`
+    : '<b>—</b><span>moyenne</span>';
+}
+
+function updateControls() {
+  const busy = pending.length > 0 || !!current;
+  $('#btn-ok').hidden = !pending.length;
+  $('#btn-clear').hidden = !busy;
+  $('#btn-eye').hidden = busy || !attempts.length;
+  $('#btn-eye').textContent = phase === 'result' && showRef ? 'Masquer' : 'Réponse';
+  document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.mode === prefs.mode)));
+}
+
+function toggleRef() {
+  if (!attempts.length || pending.length || current) return;
+  if (phase !== 'result') { phase = 'result'; showRef = true; focus = focus >= 0 ? focus : attempts.length - 1; }
+  else showRef = !showRef;
+  updateControls(); renderChips(); draw();
+}
+
+function setMode(m) { prefs.mode = m; save(); updateControls(); draw(); }
+
+/* ---------- subjects */
+
+function startSubject(id) {
+  const s = BY_ID.get(id);
+  if (!s) return false;
+  subject = s;
+  ref = Core.prepare(s.r.map(e => Core.decodeRing(e, SH.q)));
+  attempts = []; pending = []; current = null; focus = -1; phase = 'draw'; showRef = true;
+  prefs.recent = [id, ...prefs.recent.filter(x => x !== id)].slice(0, 12); save();
+  $('#subj-cat').textContent = 'Dessinez de mémoire · ' + CAT[s.cats[0]];
+  $('#subj-name').textContent = s.nom;
+  const parts = s.r.length > 1 ? `${s.r.length} morceaux` : '';
+  $('#subj-note').textContent = [s.note, s.code && `département ${s.code}`, parts].filter(Boolean).join(' · ');
+  document.title = s.nom + ' · À main levée';
+  try { history.replaceState(null, '', '#' + id); } catch (e) { /* file:// */ }
+  $('#pop').hidden = true; hint('');
+  closeOverlays(); renderChips(); updateControls(); draw();
+  return true;
+}
+
+function pool() {
+  return SH.list.filter(s => s.cats.some(c => prefs.cats.includes(c)));
+}
+function randomSubject() {
+  let list = pool();
+  if (!list.length) list = SH.list;
+  const fresh = list.filter(s => !prefs.recent.includes(s.id));
+  const from = fresh.length ? fresh : list.filter(s => !subject || s.id !== subject.id);
+  const pick = (from.length ? from : list)[Math.floor(Math.random() * (from.length || list.length))];
+  startSubject(pick.id);
+}
+
+/* ---------- menu */
+
+function renderCats() {
+  const box = $('#cats');
+  box.textContent = '';
+  for (const c of SH.cats) {
+    const n = SH.list.filter(s => s.cats.includes(c.id)).length;
+    const b = document.createElement('button');
+    b.setAttribute('aria-pressed', String(prefs.cats.includes(c.id)));
+    b.innerHTML = `${c.nom} <small>${n}</small>`;
+    b.addEventListener('click', () => {
+      const on = prefs.cats.includes(c.id);
+      if (on && prefs.cats.length === 1) return; // keep at least one
+      prefs.cats = on ? prefs.cats.filter(x => x !== c.id) : [...prefs.cats, c.id];
+      save(); renderCats(); renderList();
+    });
+    box.appendChild(b);
+  }
+}
+
+function renderList() {
+  const q = fold($('#search').value.trim());
+  const ul = $('#list');
+  ul.textContent = '';
+  const items = (q ? SH.list.filter(s => fold(s.nom).includes(q) || (s.code && s.code.toLowerCase() === q)) : pool())
+    .slice().sort((a, b) => collator.compare(a.nom, b.nom));
+  if (!items.length) {
+    const li = document.createElement('li'); li.className = 'empty'; li.textContent = 'Aucun sujet ne correspond.';
+    ul.appendChild(li); return;
+  }
+  for (const s of items) {
+    const li = document.createElement('li'), b = document.createElement('button');
+    const best = prefs.best[s.id];
+    const kind = [s.code, CAT[s.cats[0]], s.r.length > 1 ? s.r.length + ' morceaux' : ''].filter(Boolean).join(' · ');
+    b.innerHTML = '<span class="n"></span><span class="k"></span>' + (best != null ? `<span class="s" title="Votre meilleur score">${Math.round(best * 100)} %</span>` : '');
+    b.querySelector('.n').textContent = s.nom;
+    b.querySelector('.k').textContent = kind;
+    b.addEventListener('click', () => startSubject(s.id));
+    li.appendChild(b); ul.appendChild(li);
+  }
+}
+
+function openMenu() {
+  $('#summary').hidden = true;
+  $('#menu').hidden = false;
+  $('#menu-close').hidden = !subject;
+  renderCats(); renderList();
+  $('#list').scrollTop = 0;
+}
+function closeOverlays() { $('#menu').hidden = true; $('#summary').hidden = true; }
+
+/* ---------- summary */
+
+function openSummary() {
+  const st = stats();
+  if (!st) { openMenu(); return; }
+  $('#sum-title').textContent = subject.nom;
+  $('#sum-avg').textContent = pct(st.avg);
+  $('#sum-best').textContent = pct(st.best);
+  $('#sum-n').textContent = st.n;
+  const first = attempts[0].score, last = attempts[st.n - 1].score;
+  const bits = [];
+  if (st.n > 1) bits.push(`Premier essai ${pct(first)}, dernier ${pct(last)}.`);
+  bits.push(`Meilleur essai : n° ${st.bestAt + 1}.`);
+  const rec = prefs.best[subject.id];
+  if (rec != null) bits.push(`Votre record sur ce sujet : ${pct(rec)}.`);
+  $('#sum-detail').textContent = bits.join(' ');
+  $('#summary').hidden = false;
+}
+
+/* ---------- wiring */
+
+$('#btn-menu').addEventListener('click', openMenu);
+$('#menu-close').addEventListener('click', closeOverlays);
+$('#btn-end').addEventListener('click', openSummary);
+$('#btn-ok').addEventListener('click', validate);
+$('#btn-clear').addEventListener('click', clearPending);
+$('#btn-eye').addEventListener('click', toggleRef);
+$('#btn-random').addEventListener('click', randomSubject);
+$('#search').addEventListener('input', renderList);
+$('#search').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { const b = $('#list button'); if (b) b.click(); }
+});
+$('#sum-next').addEventListener('click', randomSubject);
+$('#sum-pick').addEventListener('click', openMenu);
+$('#sum-continue').addEventListener('click', closeOverlays);
+document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+for (const id of ['#menu', '#summary']) {
+  $(id).addEventListener('click', e => { if (e.target === e.currentTarget && subject) closeOverlays(); });
+}
+
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input')) { if (e.key === 'Escape' && subject) closeOverlays(); return; }
+  if (!$('#menu').hidden || !$('#summary').hidden) { if (e.key === 'Escape' && subject) closeOverlays(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'Enter') { e.preventDefault(); validate(); }
+  else if (e.key === 'Escape' || e.key === 'Backspace') { if (pending.length) { e.preventDefault(); clearPending(); } }
+  else if (e.key === 'r' || e.key === 'R') toggleRef();
+  else if (e.key === '1') setMode('age');
+  else if (e.key === '2') setMode('best');
+  else if (e.key === '3') setMode('local');
+});
+
+const mq = window.matchMedia('(prefers-color-scheme: dark)');
+const onScheme = () => { readColors(); draw(); };
+if (mq.addEventListener) mq.addEventListener('change', onScheme); else if (mq.addListener) mq.addListener(onScheme);
+window.addEventListener('resize', resize);
+if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
+window.addEventListener('hashchange', () => {
+  const id = decodeURIComponent(location.hash.slice(1));
+  if (id && (!subject || id !== subject.id)) startSubject(id);
+});
+
+readColors(); resize(); updateControls(); renderChips();
+const initial = decodeURIComponent(location.hash.slice(1));
+if (!initial || !startSubject(initial)) openMenu();
+})();
+</script>
+</body>
+</html>
