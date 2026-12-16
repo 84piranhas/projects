@@ -58,23 +58,6 @@
   /* ---------- stage */
   #stage { position: relative; flex: 1; min-height: 0; background: var(--paper); }
   #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
-  #pop {
-    position: absolute; left: 50%; top: 12px; transform: translateX(-50%);
-    padding: 6px 16px 8px; border-radius: 14px; text-align: center; pointer-events: auto; cursor: pointer;
-    background: color-mix(in srgb, var(--surface) 88%, transparent); border: 1px solid var(--border); box-shadow: var(--shadow);
-    transition: opacity .25s ease;
-  }
-  #pop .pct { font-size: 40px; font-weight: 700; line-height: 1.05; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-  #pop .sub { font-size: 13px; color: var(--muted); }
-  #hint {
-    position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); max-width: calc(100% - 24px);
-    padding: 6px 12px; border-radius: 10px; font-size: 13px; text-align: center; color: var(--text);
-    background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--border); pointer-events: none;
-  }
-  #busy {
-    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 8px 14px; border-radius: 99px;
-    background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); font-weight: 600; pointer-events: none;
-  }
 
   /* ---------- footer */
   #bottom {
@@ -83,9 +66,16 @@
     display: flex; flex-direction: column; gap: 8px;
   }
   .row { display: flex; align-items: center; gap: 10px; min-width: 0; }
-  #avg { flex: none; min-width: 108px; }
-  #avg b { display: block; font-size: 20px; line-height: 1.1; font-variant-numeric: tabular-nums; }
-  #avg span { font-size: 12px; color: var(--muted); }
+  .stat { flex: none; min-width: 100px; }
+  .stat b { display: block; font-size: 22px; line-height: 1.1; font-variant-numeric: tabular-nums; transform-origin: left center; }
+  .stat span { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  #last b { color: var(--accent); }
+  #last.flash b { animation: flash .8s ease-out; }
+  @keyframes flash { from { transform: scale(1.3); } to { transform: none; } }
+  #hint {
+    flex: 1; min-width: 0; font-size: 13px; line-height: 1.3; color: var(--text);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
   #chips { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px; }
   #chips::-webkit-scrollbar { display: none; }
   .chip {
@@ -124,6 +114,7 @@
   }
   .cats button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
   .cats button small { opacity: .7; }
+  .opt { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 0 0 14px; font-size: 14px; color: var(--muted); }
   .go { display: flex; gap: 8px; margin-bottom: 12px; }
   .go .btn { padding: 10px 16px; font-size: 15px; }
   #search {
@@ -157,8 +148,8 @@
     #subj-name { font-size: 18px; }
     .legend { display: none; }
     .seg button { padding: 7px 8px; }
-    #avg { min-width: 92px; }
-    #avg b { font-size: 18px; }
+    .stat { min-width: 76px; }
+    .stat b { font-size: 19px; }
     .panel { padding: 18px 16px 14px; }
     .panel h2 { font-size: 26px; }
   }
@@ -178,15 +169,14 @@
 
   <main id="stage">
     <canvas id="cv" aria-label="Zone de dessin : tracez le contour au doigt ou à la souris"></canvas>
-    <div id="pop" hidden role="status" title="Masquer"><div class="pct">—</div><div class="sub"></div></div>
-    <div id="hint" hidden role="status"></div>
-    <div id="busy" hidden>Calcul…</div>
   </main>
 
   <footer id="bottom">
     <div class="row">
-      <div id="avg"><b>—</b><span>moyenne</span></div>
+      <div class="stat" id="last" role="status" aria-live="polite"><b>—</b><span>dernier essai</span></div>
+      <div class="stat" id="avg"><b>—</b><span>moyenne</span></div>
       <div id="chips" role="list" aria-label="Essais"></div>
+      <div id="hint" hidden role="status" aria-live="polite"></div>
     </div>
     <div class="row">
       <div class="seg" role="radiogroup" aria-label="Transparence des traces">
@@ -210,6 +200,13 @@
     <h2 id="menu-title">À main levée</h2>
     <p class="lead">Dessinez de mémoire, au doigt ou à la souris, le contour d’un pays, d’une île, d’une ville… Le vrai contour se pose alors sur votre dessin, à la bonne échelle, avec un pourcentage. Recommencez autant que vous voulez : vos traces restent et la moyenne s’affiche.</p>
     <div class="cats" id="cats" role="group" aria-label="Catégories"></div>
+    <div class="opt">
+      <span>Montrer le contour réel</span>
+      <div class="seg" role="radiogroup" aria-label="Quand montrer le contour réel">
+        <button role="radio" data-reveal="auto" title="Le contour réel se pose sur le dessin dès qu’il est noté">après chaque essai</button>
+        <button role="radio" data-reveal="demand" title="Seul le pourcentage s’affiche ; le contour réel attend que vous le demandiez">quand je le demande</button>
+      </div>
+    </div>
     <div class="go"><button class="btn primary" id="btn-random">Un sujet au hasard</button></div>
     <input id="search" type="search" placeholder="Ou cherchez : Italie, Finistère, Texas…" aria-label="Chercher un sujet" autocomplete="off">
     <ul id="list" aria-label="Sujets"></ul>
@@ -220,6 +217,7 @@
         <li>Pour un sujet en plusieurs morceaux (îles), tracez chaque morceau puis appuyez sur <b>Valider</b>.</li>
         <li>Un trait resté ouvert peut être repris depuis son extrémité.</li>
         <li>Redessinez pour un nouvel essai : le contour réel se cache, vos traces restent. Touchez un essai pour revoir son contour réel.</li>
+        <li>Avec « Montrer le contour réel : quand je le demande », seul le pourcentage s’affiche après chaque essai ; le contour réel n’apparaît qu’avec le bouton <b>Voir la réponse</b> (ou la touche R).</li>
         <li>Trois affichages des traces : <b>Récents</b> (les anciennes s’estompent), <b>Meilleurs</b> (la mieux notée est la plus nette), <b>Local</b> (chaque trace est nette là où elle suit le vrai contour).</li>
         <li>Clavier : Entrée valide, Échap efface le tracé en cours, R montre ou cache le contour réel, 1 2 3 changent l’affichage.</li>
       </ul>
@@ -254,6 +252,7 @@
     </div>
     <p id="sum-detail"></p>
     <div class="actions">
+      <button class="btn" id="sum-reveal" hidden>Voir la réponse</button>
       <button class="btn primary" id="sum-next">Sujet suivant</button>
       <button class="btn" id="sum-pick">Choisir un sujet</button>
       <button class="btn" id="sum-continue">Continuer</button>
@@ -296,6 +295,7 @@ const prefs = (() => {
   try { p = JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) { /* private mode */ }
   return {
     mode: ['age', 'best', 'local'].includes(p.mode) ? p.mode : 'age',
+    reveal: p.reveal === 'demand' ? 'demand' : 'auto', // when to lay the real outline over a drawing
     cats: Array.isArray(p.cats) && p.cats.length ? p.cats.filter(c => CAT[c]) : ['pays'],
     best: p.best && typeof p.best === 'object' ? p.best : {},
     recent: Array.isArray(p.recent) ? p.recent : [],
@@ -351,7 +351,7 @@ cv.addEventListener('pointerdown', e => {
   if (!subject || current || (e.pointerType === 'mouse' && e.button !== 0)) return;
   e.preventDefault();
   try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-  if (phase === 'result') { phase = 'draw'; $('#pop').hidden = true; }
+  if (phase === 'result') phase = 'draw';
   hint('');
   const [x, y] = pos(e);
   const last = pending[pending.length - 1];
@@ -415,18 +415,20 @@ function validate() {
     updateControls(); draw();
     return;
   }
-  validating = true; $('#busy').hidden = false;
+  validating = true; setLast('…', 'calcul');
   setTimeout(() => {
     let t = null;
     try { t = Core.align(P, ref); } catch (err) { console.error(err); }
-    validating = false; $('#busy').hidden = true;
-    if (!t) { pending = []; hint('Ce dessin n’a pas pu être noté. Réessayez.'); updateControls(); draw(); return; }
+    validating = false;
+    if (!t) {
+      pending = []; renderChips(); if (attempts[focus]) showScore(focus, false);
+      hint('Ce dessin n’a pas pu être noté. Réessayez.'); updateControls(); draw(); return;
+    }
     attempts.push({ strokes, credits: strokes.map(p => Core.credits(p, ref, t)), t, score: t.score });
-    pending = []; focus = attempts.length - 1; phase = 'result'; showRef = true;
+    pending = []; focus = attempts.length - 1; phase = 'result'; showRef = prefs.reveal === 'auto';
     if (!(prefs.best[subject.id] >= t.score)) { prefs.best[subject.id] = +t.score.toFixed(4); save(); }
     hint('');
-    showPop(focus, true);
-    updateControls(); renderChips(); draw();
+    updateControls(); renderChips(); showScore(focus, true); draw();
   }, 30);
 }
 
@@ -546,7 +548,11 @@ function render() {
 
 /* ------------------------------------------------------------ 6. interface */
 
-function hint(text) { const h = $('#hint'); h.textContent = text; h.hidden = !text; }
+// Messages take the place of the attempt list in the footer, never over the drawing.
+function hint(text) {
+  const h = $('#hint');
+  h.textContent = text; h.hidden = !text; $('#chips').hidden = !!text;
+}
 
 function stats() {
   const n = attempts.length;
@@ -556,27 +562,27 @@ function stats() {
   return { n, avg: scores.reduce((s, x) => s + x, 0) / n, best, bestAt: scores.indexOf(best) };
 }
 
-let popTimer = 0, popHide = 0;
-function showPop(i, animate) {
-  const pop = $('#pop'), st = stats(), a = attempts[i];
-  pop.hidden = false;
-  clearTimeout(popHide);
-  popHide = setTimeout(() => { pop.hidden = true; }, 4500);
-  pop.querySelector('.sub').textContent = attempts.length > 1
-    ? `Essai ${i + 1} · moyenne ${pct(st.avg)} sur ${st.n} essais`
-    : 'Premier essai · redessinez pour faire mieux';
-  const el = pop.querySelector('.pct');
-  cancelAnimationFrame(popTimer);
-  if (!animate) { el.textContent = pct(a.score); return; }
+function setLast(big, small) {
+  const el = $('#last');
+  el.querySelector('b').textContent = big; el.querySelector('span').textContent = small;
+}
+
+// Score of attempt i in the footer, counting up when it is new.
+let countUp = 0;
+function showScore(i, animate) {
+  const a = attempts[i], el = $('#last'), b = el.querySelector('b');
+  cancelAnimationFrame(countUp);
+  setLast(pct(a.score), i === attempts.length - 1 ? `essai ${i + 1} · dernier` : `essai ${i + 1}`);
+  if (!animate) return;
+  el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
   const t0 = performance.now();
   const step = now => {
-    const u = Math.min(1, (now - t0) / 600), e = 1 - Math.pow(1 - u, 3);
-    el.textContent = pct(a.score * e);
-    if (u < 1) popTimer = requestAnimationFrame(step);
+    const u = Math.min(1, (now - t0) / 600);
+    b.textContent = pct(a.score * (1 - Math.pow(1 - u, 3)));
+    if (u < 1) countUp = requestAnimationFrame(step);
   };
-  popTimer = requestAnimationFrame(step);
+  countUp = requestAnimationFrame(step);
 }
-$('#pop').addEventListener('click', () => { $('#pop').hidden = true; });
 
 function renderChips() {
   const box = $('#chips'), st = stats();
@@ -589,8 +595,9 @@ function renderChips() {
     b.innerHTML = `${i + 1} · <b>${Math.round(a.score * 100)}</b>`;
     b.addEventListener('click', () => {
       if (pending.length || current) return;
-      focus = i; phase = 'result'; showRef = true;
-      showPop(i, false); updateControls(); renderChips(); draw();
+      focus = i; phase = 'result';
+      if (prefs.reveal === 'auto') showRef = true;
+      updateControls(); renderChips(); showScore(i, false); draw();
     });
     box.appendChild(b);
   });
@@ -599,6 +606,7 @@ function renderChips() {
   $('#avg').innerHTML = st
     ? `<b>${pct(st.avg)}</b><span>moyenne · ${st.n} essai${st.n > 1 ? 's' : ''}</span>`
     : '<b>—</b><span>moyenne</span>';
+  if (!st) setLast('—', 'dernier essai');
 }
 
 function updateControls() {
@@ -606,8 +614,11 @@ function updateControls() {
   $('#btn-ok').hidden = !pending.length;
   $('#btn-clear').hidden = !busy;
   $('#btn-eye').hidden = busy || !attempts.length;
-  $('#btn-eye').textContent = phase === 'result' && showRef ? 'Masquer' : 'Réponse';
-  document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.mode === prefs.mode)));
+  const shown = phase === 'result' && showRef, ask = prefs.reveal === 'demand';
+  $('#btn-eye').textContent = shown ? 'Masquer' : ask ? 'Voir la réponse' : 'Réponse';
+  $('#btn-eye').classList.toggle('primary', ask && !shown);
+  document.querySelectorAll('.seg button[data-mode]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.mode === prefs.mode)));
+  document.querySelectorAll('.seg button[data-reveal]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.reveal === prefs.reveal)));
 }
 
 function toggleRef() {
@@ -634,7 +645,7 @@ function startSubject(id) {
   $('#subj-note').textContent = [s.note, s.code && `département ${s.code}`, parts].filter(Boolean).join(' · ');
   document.title = s.nom + ' · À main levée';
   try { history.replaceState(null, '', '#' + id); } catch (e) { /* file:// */ }
-  $('#pop').hidden = true; hint('');
+  hint('');
   closeOverlays(); renderChips(); updateControls(); draw();
   return true;
 }
@@ -718,6 +729,7 @@ function openSummary() {
   const rec = prefs.best[subject.id];
   if (rec != null) bits.push(`Votre record sur ce sujet : ${pct(rec)}.`);
   $('#sum-detail').textContent = bits.join(' ');
+  $('#sum-reveal').hidden = prefs.reveal !== 'demand';
   $('#summary').hidden = false;
 }
 
@@ -737,7 +749,16 @@ $('#search').addEventListener('keydown', e => {
 $('#sum-next').addEventListener('click', randomSubject);
 $('#sum-pick').addEventListener('click', openMenu);
 $('#sum-continue').addEventListener('click', closeOverlays);
-document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+$('#sum-reveal').addEventListener('click', () => {
+  closeOverlays();
+  if (pending.length || current) return;
+  focus = stats().bestAt; phase = 'result'; showRef = true;
+  updateControls(); renderChips(); showScore(focus, false); draw();
+});
+document.querySelectorAll('.seg button[data-mode]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+document.querySelectorAll('.seg button[data-reveal]').forEach(b => b.addEventListener('click', () => {
+  prefs.reveal = b.dataset.reveal; save(); updateControls();
+}));
 for (const id of ['#menu', '#summary']) {
   $(id).addEventListener('click', e => { if (e.target === e.currentTarget && subject) closeOverlays(); });
 }
