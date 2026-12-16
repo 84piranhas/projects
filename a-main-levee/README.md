@@ -16,6 +16,11 @@ Page statique, sans serveur ni dépendance : `index.html` + `core.js` (géométr
   Un trait resté ouvert se reprend depuis son extrémité ; à la validation il est refermé.
 - Au nouvel essai, le contour réel se cache et les traces précédentes restent. Toucher un essai
   dans la liste remontre le contour réel posé sur ce dessin-là.
+- Réglage « Montrer le contour réel » (menu) : *après chaque essai* (par défaut), ou *quand je le
+  demande* — seul le pourcentage s’affiche, le contour réel attend le bouton **Voir la réponse**
+  (touche R, ou depuis le bilan) et se cache de nouveau à l’essai suivant.
+- Le pourcentage et la moyenne s’affichent sous la zone de dessin, jamais par-dessus ; les messages
+  (trait ouvert, morceaux tracés) prennent la place de la liste des essais pendant le tracé.
 - Trois affichages des traces :
   - **Récents** : l’opacité décroît avec l’âge (× 0,55 par essai) ;
   - **Meilleurs** : même décroissance, selon le rang du pourcentage ;
