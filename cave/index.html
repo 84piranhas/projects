@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Ma cave</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Ma cave">
+<meta name="theme-color" content="#eceee9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1411" media="(prefers-color-scheme: dark)">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #eceee9; --surface: #ffffff; --dim: #e2e6df; --text: #18211c; --muted: #56635b;
+    --border: #d0d7cd; --accent: #8a1c3f; --accent-text: #ffffff; --danger: #a8321f;
+    --board: #b79f7f; --board-edge: #97805f;
+    --shadow: 0 1px 2px rgba(20,35,27,.05), 0 10px 28px rgba(20,35,27,.10);
+    --rouge: #8a1c3f; --blanc: #d9b541; --rose: #ea968d; --neutre: #8d968f;
+    --verre: #294a39; --verre-clair: #8b9448; --verre-nu: #e6eeea; --papier: #f8f4e8; --bois: #8b6238; --rim: rgba(20,35,27,.42);
+    --titre: Didot, "Bodoni 72", "Playfair Display", Georgia, serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e1411; --surface: #18211c; --dim: #111814; --text: #e6ece7; --muted: #9daba1;
+      --border: #2b372f; --accent: #e4718f; --accent-text: #24060f; --danger: #f08a76;
+      --board: #6a563f; --board-edge: #4b3c2b;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 28px rgba(0,0,0,.35);
+      --rouge: #b52c57; --verre: #3f6d55; --verre-clair: #99a355; --verre-nu: #cfdbd5; --papier: #efe9d9; --rim: rgba(225,240,232,.38);
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px; min-height: 40px;
+    padding: 7px 14px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  button:hover { border-color: var(--muted); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+  button.ghost { border-color: transparent; background: none; padding: 6px 10px; color: var(--muted); }
+  button.ghost:hover { color: var(--text); background: var(--dim); }
+  button.danger { color: var(--danger); }
+  button.link { border: 0; background: none; padding: 0; min-height: 0; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+  button.icon { padding: 0; width: 40px; flex: none; }
+  button:disabled { opacity: .4; cursor: default; }
+  input[type=text], input[type=password], input[type=search], input[type=number], select, textarea {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; min-width: 0; width: 100%; min-height: 42px;
+  }
+  select { appearance: none; -webkit-appearance: none; padding-right: 32px; text-overflow: ellipsis;
+    background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(-45deg, transparent 50%, var(--muted) 50%);
+    background-size: 6px 6px; background-position: right 17px center, right 11px center; background-repeat: no-repeat; }
+  textarea { resize: vertical; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .ic { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .bt { display: block; height: 122px; width: 48px; flex: none; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* ---------- verrou ---------- */
+  #lock { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 16px; }
+  #lock form {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow);
+    padding: 0 26px 26px; width: min(380px, 100%); display: grid; gap: 12px; overflow: hidden;
+  }
+  #lock .rack { margin: 0 -26px 6px; padding: 22px 0 0; background: var(--dim); border-bottom: 6px solid var(--board); display: flex; justify-content: center; gap: 2px; align-items: flex-end; }
+  #lock .rack .bt { height: 104px; width: 41px; }
+  #lock h1 { font: 400 34px/1.1 var(--titre); margin: 4px 0 0; }
+  #lock p { margin: 0; color: var(--muted); font-size: 15px; }
+  #lock .err { color: var(--danger); font-size: 15px; }
+  #lock .err:empty { display: none; }
+  .chk { display: flex; align-items: center; gap: 10px; font-size: 15px; min-height: 32px; cursor: pointer; }
+  .chk input { width: 19px; height: 19px; margin: 0; accent-color: var(--accent); flex: none; }
+  #lockReset { text-align: center; }
+  #lockReset button { font-size: 14px; }
+
+  /* ---------- structure ---------- */
+  .app { max-width: 1180px; margin: 0 auto; padding: 22px 16px 110px; }
+  .top { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .top h1 { font: 400 38px/1 var(--titre); margin: 0 0 4px; }
+  .top .sum { color: var(--muted); font-size: 15px; }
+  .sp { flex: 1; }
+  .tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--border); margin-bottom: 18px; overflow: auto hidden; scrollbar-width: none; }
+  .tabs button { border: 0; background: none; border-radius: 0; padding: 8px 0; color: var(--muted); border-bottom: 3px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+  .tabs button:hover { color: var(--text); }
+  .tabs button[aria-selected=true] { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
+  .tabs :focus-visible { outline-offset: -3px; }
+  .banner { background: var(--surface); border: 1px solid var(--accent); border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .banner p { margin: 0; flex: 1 1 260px; font-size: 15px; }
+
+  /* ---------- emplacements ---------- */
+  .places { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .place { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 12px; align-items: center; justify-content: start; text-align: left; padding: 10px 14px; border-radius: 12px; min-height: 64px; }
+  .place .ic { width: 32px; height: 32px; stroke-width: 1.7; color: var(--accent); }
+  .place b { display: block; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+  .place small { color: var(--muted); font-size: 14px; }
+  .place[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  .place[aria-pressed=true] small, .place[aria-pressed=true] .ic { color: inherit; }
+  .place.new { border-style: dashed; background: none; color: var(--muted); }
+  .place.new .ic { color: inherit; width: 22px; height: 22px; }
+
+  /* ---------- barre de recherche ---------- */
+  .tools { display: grid; grid-template-columns: minmax(180px, 1.6fr) minmax(130px, 1fr) minmax(130px, 1fr) auto; gap: 8px; margin-bottom: 8px; }
+  .find { position: relative; }
+  .find .ic { position: absolute; left: 11px; top: 10px; color: var(--muted); pointer-events: none; }
+  .find input { padding-left: 40px; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--surface); }
+  .seg button { border: 0; border-radius: 0; background: none; min-height: 40px; padding: 0 12px; color: var(--muted); }
+  .seg button + button { border-left: 1px solid var(--border); }
+  .seg button[aria-pressed=true] { background: var(--dim); color: var(--text); font-weight: 600; }
+  .seg :focus-visible { outline-offset: -3px; }
+  .notes { display: flex; gap: 6px 18px; flex-wrap: wrap; min-height: 24px; font-size: 15px; color: var(--muted); margin-bottom: 8px; }
+  @media (max-width: 760px) {
+    .tools { grid-template-columns: 1fr 1fr; }
+    .tools .find { grid-area: 1 / 1 / 2 / -1; margin-right: 106px; } .tools .seg { grid-area: 1 / 2; justify-self: end; }
+    .places { grid-template-columns: 1fr 1fr; }
+  }
+
+  /* ---------- étagères ---------- */
+  .rayon { margin: 18px 0 26px; }
+  .rayon > header { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+  .rayon > header .ic { color: var(--accent); width: 26px; height: 26px; }
+  .rayon h2 { font-size: 18px; margin: 0; font-weight: 600; }
+  .rayon header .n { color: var(--muted); font-size: 15px; }
+  .rayon header button .ic { color: inherit; width: 18px; height: 18px; }
+  .shelf {
+    --stand: 136px; --plank: 8px; --capt: 66px; --row: calc(var(--stand) + var(--plank) + var(--capt));
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); grid-auto-rows: var(--row);
+    background: repeating-linear-gradient(to bottom, transparent 0 var(--stand), var(--board) var(--stand) calc(var(--stand) + 5px),
+      var(--board-edge) calc(var(--stand) + 5px) calc(var(--stand) + var(--plank)), transparent calc(var(--stand) + var(--plank)) var(--row));
+  }
+  .item { display: flex; flex-direction: column; justify-content: flex-start; gap: 0; border: 0; border-radius: 8px; background: none; padding: 0 5px; min-width: 0; text-align: center; position: relative; }
+  .item .stand { height: var(--stand); display: flex; align-items: flex-end; justify-content: center; transition: transform .16s ease; }
+  .item:hover .stand { transform: translateY(-5px); }
+  .item .stand .bt + .bt { margin-left: -24px; }
+  .item .stand .bt:not(:last-child) { filter: brightness(.8); }
+  .item .cap { padding-top: calc(var(--plank) + 5px); width: 100%; font-size: 13.5px; line-height: 1.25; }
+  .item .nm { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+  .item .vt { color: var(--muted); }
+  .item .qty { position: absolute; top: calc(var(--stand) - 25px); left: calc(50% + 17px); background: var(--text); color: var(--bg); border-radius: 99px; font-size: 13px; font-weight: 700; padding: 1px 7px; }
+  .item.add { color: var(--muted); }
+  .item.add .ghost { width: 40px; height: 104px; display: grid; place-items: center; border: 2px dashed currentColor; border-bottom: 0; border-radius: 12px 12px 0 0; opacity: .6; }
+  .item.add:hover .ghost { opacity: 1; color: var(--accent); }
+  .ready::after { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: 5px; vertical-align: 1px; }
+  @media (max-width: 420px) { .shelf { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (prefers-reduced-motion: reduce) { .item .stand { transition: none; } }
+
+  /* ---------- liste ---------- */
+  .rows { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; margin-top: 8px; }
+  .row { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 9px 12px; }
+  .row + .row { border-top: 1px solid var(--border); }
+  .row .bt { height: 66px; width: 26px; margin: 0 auto; }
+  .row .main { border: 0; background: none; padding: 0; text-align: left; display: block; min-height: 44px; border-radius: 6px; }
+  .row .main b { font-weight: 600; overflow-wrap: anywhere; }
+  .row .meta { color: var(--muted); font-size: 14px; display: block; }
+  .step { display: flex; align-items: center; gap: 2px; }
+  .step button { width: 42px; padding: 0; }
+  .step output { min-width: 32px; text-align: center; font-weight: 600; }
+  .row .act { display: flex; gap: 4px; align-items: center; }
+  .tog[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  .tog[aria-pressed=true].loved .ic { fill: currentColor; }
+  @media (max-width: 560px) { .row.arch { grid-template-columns: 34px minmax(0, 1fr); } .row.arch .act { grid-column: 2; } }
+  .month { font-size: 16px; font-weight: 600; margin: 22px 0 0; }
+  .month::first-letter { text-transform: uppercase; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 16px; }
+  .empty p { margin: 0 auto 14px; max-width: 46ch; }
+
+  /* ---------- types de bouteilles ---------- */
+  .intro { color: var(--muted); max-width: 62ch; margin: 0 0 6px; }
+  .lineup { --capt: 48px !important; margin: 14px 0 30px; }
+  .lineup .item b { font-size: 17px; }
+  .sect { font: 400 27px/1.15 var(--titre); margin: 30px 0 12px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+  .fiche { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px 16px 14px; display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 4px 14px; align-content: start; }
+  .fiche .fig { display: flex; flex-direction: column; align-items: center; }
+  .fiche .fig .bt { height: 170px; width: 67px; }
+  .fiche .fig::after { content: ""; width: 74px; height: 5px; background: var(--board); border-radius: 2px; }
+  .fiche h3 { margin: 0 0 4px; font-size: 18px; line-height: 1.2; }
+  .fiche p { margin: 0 0 8px; font-size: 14.5px; }
+  dl { margin: 0; font-size: 14.5px; display: grid; gap: 5px; }
+  dl div { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 8px; }
+  dt { color: var(--muted); } dd { margin: 0; overflow-wrap: anywhere; }
+  .fiche .link { font-size: 14.5px; margin-top: 10px; }
+
+  /* ---------- dialogues ---------- */
+  dialog { border: 1px solid var(--border); border-radius: 18px; background: var(--surface); color: var(--text); padding: 0; width: min(520px, calc(100vw - 24px)); max-height: min(92dvh, 860px); box-shadow: var(--shadow); overflow: auto; overscroll-behavior: contain; }
+  dialog::backdrop { background: rgba(8,16,12,.5); }
+  dialog .in { padding: 20px 20px 0; display: grid; gap: 14px; }
+  dialog h3 { margin: 0; font-size: 20px; line-height: 1.25; overflow-wrap: anywhere; }
+  dialog .sub { color: var(--muted); margin: -8px 0 0; font-size: 15px; }
+  dialog .hint { font-size: 14.5px; color: var(--muted); margin: 0; }
+  .fld { display: grid; gap: 5px; border: 0; margin: 0; padding: 0; min-width: 0; }
+  .fld > span, .fld > legend { font-size: 14px; color: var(--muted); padding: 0; }
+  .fld > legend { margin-bottom: 5px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .foot { position: sticky; bottom: 0; background: var(--surface); display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin: 4px -20px 0; padding: 12px 20px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); z-index: 2; }
+  .foot .sp { flex: 1; }
+  .opts { display: flex; flex-wrap: wrap; gap: 6px; }
+  .opts label { position: relative; display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--border); border-radius: 10px; padding: 7px 12px; min-height: 40px; cursor: pointer; font-size: 15px; }
+  .opts input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .opts label:has(:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 600; }
+  .opts label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .opts .ic { color: var(--accent); }
+  .opts .drop { width: 13px; height: 13px; border-radius: 50%; border: 1px solid var(--rim); }
+  .opts.small label { padding: 4px 10px; min-height: 34px; font-size: 14px; }
+  .kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 6px; }
+  .kinds label { position: relative; display: grid; justify-items: center; gap: 4px; padding: 7px 2px 6px; border: 1px solid transparent; border-radius: 10px; font-size: 12.5px; line-height: 1.15; text-align: center; cursor: pointer; }
+  .kinds .bt { height: 58px; width: 23px; }
+  .kinds input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .kinds label:hover { background: var(--dim); }
+  .kinds label:has(:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 600; }
+  .kinds label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+  details > summary { cursor: pointer; color: var(--accent); font-size: 15px; padding: 4px 0; }
+  details[open] > .more { display: grid; gap: 14px; padding-top: 8px; }
+  .hero { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 16px; align-items: end; }
+  .hero .fig { display: flex; flex-direction: column; align-items: center; }
+  .hero .fig .bt { height: 176px; width: 69px; }
+  .hero .fig::after { content: ""; width: 76px; height: 6px; background: var(--board); border-radius: 2px; }
+  .hero .tx { align-self: center; display: grid; gap: 8px; }
+  .hero .q { font-size: 15px; color: var(--muted); }
+  .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .acts .primary { grid-column: 1 / -1; min-height: 50px; font-size: 17px; }
+  .big { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .big label { position: relative; display: grid; justify-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 14px; padding: 16px 8px 13px; cursor: pointer; text-align: center; }
+  .big input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .big .ic { width: 34px; height: 34px; stroke-width: 1.6; color: var(--accent); }
+  .big label:has(:checked) { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+  .big label:has(:checked) .ic { color: inherit; }
+  .big label.loved:has(:checked) .ic { fill: currentColor; }
+  .big label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .setline { display: flex; gap: 8px; flex-wrap: wrap; }
+  .plist { display: grid; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .plist button { border: 0; border-radius: 0; justify-content: flex-start; gap: 12px; min-height: 48px; }
+  .plist button + button { border-top: 1px solid var(--border); }
+  .plist .ic { color: var(--accent); } .plist .ic:last-child:not(:first-child) { color: var(--muted); width: 17px; height: 17px; margin-left: auto; }
+  hr { border: 0; border-top: 1px solid var(--border); margin: 2px 0; width: 100%; }
+
+  .fab { position: fixed; right: 18px; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 5; border-radius: 99px; min-height: 54px; padding: 0 22px 0 18px; font-size: 17px; box-shadow: var(--shadow); }
+  #toast { display: none; position: fixed; inset: auto; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--text); color: var(--bg); gap: 14px; align-items: center;
+    padding: 10px 18px; border-radius: 14px; font-size: 15px; box-shadow: var(--shadow); z-index: 100; width: max-content; max-width: calc(100vw - 32px); border: 0; margin: 0; }
+  #toast.on { display: flex; }
+  dialog #toast { bottom: auto; top: calc(14px + env(safe-area-inset-top)); }
+  #toast button { background: none; border: 0; padding: 4px 0; min-height: 0; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+  @media (max-width: 560px) {
+    dialog { width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 18px 18px 0 0; border-width: 1px 0 0; }
+    .top h1 { font-size: 34px; }
+    .top { flex-wrap: nowrap; } .topb { width: 42px; padding: 0; flex: none; } .topb span { display: none; }
+    .place { gap: 0 10px; padding: 10px; } .place .ic { width: 28px; height: 28px; }
+    .row { gap: 10px; padding: 9px 10px; } .row .step button { width: 38px; } .row .step output { min-width: 26px; }
+    .acts button { padding: 7px 8px; }
+    .foot .primary { flex: 1; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== Verrou ===== -->
+<div id="lock">
+  <form id="lockForm">
+    <div class="rack" id="lockRack"></div>
+    <h1>Ma cave</h1>
+    <p id="lockMsg"></p>
+    <input type="text" name="username" value="Ma cave" autocomplete="username" hidden>
+    <input type="password" id="pw1" placeholder="Mot de passe" aria-label="Mot de passe" autocomplete="current-password" required>
+    <input type="password" id="pw2" placeholder="Confirmer le mot de passe" aria-label="Confirmer le mot de passe" autocomplete="new-password" hidden>
+    <label class="chk"><input type="checkbox" id="keep"> Rester connecté sur cet appareil</label>
+    <div class="err" id="lockErr" role="alert"></div>
+    <button class="primary" type="submit" id="lockBtn">Ouvrir</button>
+    <div id="lockReset" hidden><button type="button" class="ghost" id="resetBtn">Mot de passe oublié ?</button></div>
+    <button type="button" class="ghost" id="lockCancel" hidden>Annuler</button>
+  </form>
+</div>
+
+<!-- ===== Application ===== -->
+<div class="app" id="app" hidden>
+  <div class="top">
+    <div>
+      <h1>Ma cave</h1>
+      <div class="sum num"><span id="sum"></span> <span id="syncStatus" role="status"></span></div>
+    </div>
+    <div class="sp"></div>
+    <button data-act="settings" class="topb" id="bSet" aria-label="Réglages"></button>
+    <button data-act="lock" class="topb" id="bLock" aria-label="Verrouiller"></button>
+  </div>
+  <div class="banner" id="lost" hidden>
+    <p>Cette cave n'existe plus en ligne sous ce mot de passe. Il a sans doute été changé sur un autre appareil.</p>
+    <button class="primary" data-act="rejoin">Saisir le nouveau mot de passe</button>
+    <button data-act="recreate">Garder celui-ci</button>
+  </div>
+  <div class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-tab="stock">En stock</button>
+    <button role="tab" data-tab="archive">Archives</button>
+    <button role="tab" data-tab="types">Types de bouteilles</button>
+  </div>
+
+  <main id="tab-stock">
+    <div class="places" id="places"></div>
+    <div class="tools">
+      <div class="find"><span id="findIcon"></span><input type="search" id="q" placeholder="Nom, plat, région…" aria-label="Chercher une bouteille" autocomplete="off"></div>
+      <select id="fFam" aria-label="Filtrer par boisson"></select>
+      <select id="fFood" aria-label="Filtrer par accord"></select>
+      <div class="seg" id="viewSeg"></div>
+    </div>
+    <div class="notes" id="notes"></div>
+    <div id="stock"></div>
+  </main>
+  <main id="tab-archive" hidden></main>
+  <main id="tab-types" hidden></main>
+  <button class="primary fab" data-act="add" id="fab"></button>
+</div>
+
+<!-- ===== Dialogues (contenu généré) ===== -->
+<dialog id="dlgSet"></dialog>
+<dialog id="dlgBottle"></dialog>
+<dialog id="dlgEdit"></dialog>
+<dialog id="dlgOut"></dialog>
+<dialog id="dlgMove"></dialog>
+<dialog id="dlgPlace"></dialog>
+<dialog id="dlgFiches"></dialog>
+<datalist id="known"></datalist>
+<input type="file" id="fileImport" accept="application/json,.json" hidden>
+<div id="toast" popover="manual" role="status"></div>
+
+<script src="bouteilles.js"></script>
+<script>
+'use strict';
+/* =====================================================================
+   Ma cave — tout se passe dans le navigateur.
+   L'inventaire est gardé dans localStorage et synchronisé, chiffré par le
+   mot de passe, via les fonctions Supabase de ../planning/supabase.sql :
+   même coffre, mais identifiant et clé dérivés avec un autre sel, donc un
+   rang distinct même si le mot de passe est identique.
+   Laisser SB_URL vide pour rester 100 % local.
+   ===================================================================== */
+const SB_URL = 'https://qwihuysxmvowokplnwcq.supabase.co';
+const SB_KEY = 'sb_publishable_eME3tADk75-B0wSeu1G4Lw_oXhzW4F7';
+const KEY = 'cave.v1', AUTH = 'cave.auth', OPEN = 'cave.open', SYNC = 'cave.sync', VIEW = 'cave.view';
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => [...crypto.getRandomValues(new Uint8Array(6))].map(b => b.toString(36).padStart(2, '0')).join('');
+const pad = n => String(n).padStart(2, '0');
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const day = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const pl = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
+const read = (k, st = localStorage) => { try { return JSON.parse(st.getItem(k)); } catch (e) { return null; } };
+
+/* ---------- modèle ----------
+   Trois collections indexées par identifiant. Chaque fiche porte « m », l'heure de sa dernière
+   modification : à la synchronisation, la plus récente gagne, fiche par fiche. Une suppression
+   laisse une trace { id, del, m } pour ne pas ressusciter depuis un autre appareil.            */
+const KINDS = ['places', 'bottles', 'archive'];
+const DEFAULT_PLACES = [['p-frigo', 'Cave à vin', 'frigo'], ['p-apero', 'Placard apéritif', 'placard'], ['p-cuisine', 'Cuisine', 'cuisine'], ['p-cave', 'Cave', 'cave']];
+const blank = () => ({ places: Object.fromEntries(DEFAULT_PLACES.map(([id, name, type], i) => [id, { id, name, type, order: i + 1, m: 0 }])), bottles: {}, archive: {} });
+let state = blank();
+let ui = { tab: 'stock', view: localStorage.getItem(VIEW) || 'shelf', place: '', q: '', fam: '', food: '', ready: false, arch: '' };
+
+const str = (v, n) => typeof v === 'string' || typeof v === 'number' ? String(v).trim().slice(0, n) : '';
+const int = (v, a, b) => { const n = Math.round(Number(v)); return v !== '' && v != null && n >= a && n <= b ? n : 0; };
+// Toute donnée venue d'un fichier, d'un collage ou du réseau passe par ici.
+function cleanInfo(o) {
+  return {
+    region: str(o.region, 80), price: int(o.price, 1, 5), food: Array.isArray(o.food) ? FOODS.filter(f => o.food.some(x => norm(x) === norm(f))) : [],
+    pairing: str(o.pairing, 300), from: int(o.from, 1900, 2200), to: int(o.to, 1900, 2200), temp: str(o.temp, 40), about: str(o.about, 800),
+  };
+}
+function cleanBottle(o) {
+  const type = TYPES[o.type] ? o.type : 'autre';
+  return { id: str(o.id, 40), name: str(o.name, 120) || 'Sans nom', type, color: TYPES[type].fam === 'vin' && COLORS[o.color] ? o.color : '', vintage: int(o.vintage, 1800, 2200),
+    qty: int(o.qty, 1, 999) || 1, place: str(o.place, 40), note: str(o.note, 500), ...cleanInfo(o) };
+}
+const CLEAN = {
+  places: o => ({ id: str(o.id, 40), name: str(o.name, 40) || 'Emplacement', type: PLACE_TYPES[o.type] ? o.type : 'etagere', order: Number(o.order) || 0 }),
+  bottles: cleanBottle,
+  archive: o => ({ id: str(o.id, 40), at: /^\d{4}-\d\d-\d\d$/.test(o.at) ? o.at : today(), gift: !!o.gift, loved: !!o.loved, word: str(o.word, 300), b: cleanBottle(o.b || {}) }),
+};
+function cleanState(s) {
+  const out = { places: {}, bottles: {}, archive: {} };
+  for (const k of KINDS) for (const o of Object.values((s && s[k]) || {})) {
+    const id = str(o && o.id, 40); if (!/^[\w-]+$/.test(id)) continue;
+    const m = Number(o.m) || 0;
+    out[k][id] = o.del ? { id, del: true, m } : { ...CLEAN[k](o), m };
+  }
+  return out;
+}
+const live = k => Object.values(state[k]).filter(x => !x.del);
+const places = () => live('places').sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, 'fr'));
+const get = (k, id) => { const x = state[k][id]; return x && !x.del ? x : null; };
+const count = list => list.reduce((s, b) => s + b.qty, 0);
+const COLOR_RANK = { rouge: 0, blanc: 1, rose: 2, '': 3 }, TYPE_RANK = Object.fromEntries(Object.keys(TYPES).map((k, i) => [k, i]));
+const byKind = (a, b) => TYPE_RANK[a.type] - TYPE_RANK[b.type] || COLOR_RANK[a.color] - COLOR_RANK[b.color] || a.name.localeCompare(b.name, 'fr') || a.vintage - b.vintage;
+
+const store = () => localStorage.setItem(KEY, JSON.stringify(state));
+const save = () => { store(); setMeta({ ...meta(), dirty: true }); clearTimeout(syncT); syncT = setTimeout(sync, 900); };
+// Modifie l'état, date les fiches touchées et propose l'annulation de ces seules fiches.
+function change(fn, msg) {
+  const before = structuredClone(state), touched = [];
+  fn();
+  const stamp = (k, id) => { state[k][id].m = Math.max(Date.now(), ((before[k][id] || {}).m || 0) + 1, (state[k][id].m || 0) + 1); };
+  for (const k of KINDS) for (const id in state[k]) if (JSON.stringify(state[k][id]) !== JSON.stringify(before[k][id])) { stamp(k, id); touched.push([k, id]); }
+  if (!touched.length) return render();
+  save(); render();
+  if (msg) toast(msg, () => {
+    for (const [k, id] of touched) { const m = state[k][id].m; state[k][id] = before[k][id] ? { ...before[k][id], m: m + 1 } : { id, del: true, m: m + 1 }; }
+    save(); render(); toast('Annulé');
+  });
+}
+const drop = (k, id) => { state[k][id] = { id, del: true, m: state[k][id].m }; };
+const sameRef = (a, b) => norm(a.name) === norm(b.name) && a.vintage === b.vintage && a.type === b.type && a.color === b.color;
+// Pose n bouteilles à un emplacement : rejoint la même référence si elle y est déjà.
+function put(b, place, n) {
+  const twin = live('bottles').find(x => x.place === place && sameRef(x, b));
+  if (twin) { twin.qty += n; return twin; }
+  const id = state.bottles[b.id] && !state.bottles[b.id].del ? uid() : b.id || uid();
+  const prev = state.bottles[id];
+  return state.bottles[id] = { ...b, id, place, qty: n, m: prev ? prev.m : 0 };
+}
+const take = (b, n) => { if (b.qty > n) b.qty -= n; else drop('bottles', b.id); };
+
+/* ---------- synchronisation chiffrée ---------- */
+let vault = null, syncT, syncing = false, again = false;
+const meta = () => read(SYNC) || { version: 0, dirty: false };
+const setMeta = m => localStorage.setItem(SYNC, JSON.stringify(m));
+const toB64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+const fromB64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function derive(pw) {
+  const enc = new TextEncoder(), k = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode('ma-cave/v1'), iterations: 600000 }, k, 512));
+  return { key: toB64(bits.subarray(0, 32)), id: [...bits.subarray(32)].map(b => b.toString(16).padStart(2, '0')).join('') };
+}
+const aesKey = () => crypto.subtle.importKey('raw', fromB64(vault.key), 'AES-GCM', false, ['encrypt', 'decrypt']);
+async function seal(obj) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await aesKey(), new TextEncoder().encode(JSON.stringify(obj))));
+  const out = new Uint8Array(12 + ct.length); out.set(iv); out.set(ct, 12); return toB64(out);
+}
+async function unseal(s) {
+  const u = fromB64(s);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.subarray(0, 12) }, await aesKey(), u.subarray(12))));
+}
+async function rpc(fn, args) {
+  const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
+  const t = await r.text(); if (!r.ok) throw new Error(t); return t ? JSON.parse(t) : null;
+}
+const fetchRow = async id => ((await rpc('planning_get', { p_id: id })) || [])[0];
+function merge(a, b) {
+  const out = {};
+  for (const k of KINDS) {
+    out[k] = { ...a[k] };
+    for (const [id, y] of Object.entries(b[k])) {
+      const x = out[k][id];
+      if (!x || y.m > x.m || (y.m === x.m && JSON.stringify(y) > JSON.stringify(x))) out[k][id] = y;
+    }
+  }
+  return out;
+}
+const same = (a, b) => KINDS.every(k => { const i = Object.keys(a[k]); return i.length === Object.keys(b[k]).length && i.every(id => b[k][id] && JSON.stringify(a[k][id]) === JSON.stringify(b[k][id])); });
+const setStatus = s => { $('#syncStatus').textContent = s ? '· ' + s : ''; };
+async function sync() {
+  if (!SB_URL || !vault) return false;
+  if (syncing) { again = true; return false; }
+  syncing = true; setStatus('synchronisation…');
+  const id = vault.id; let ok = false, lost = false;
+  try {
+    for (let i = 0; i < 5 && !ok; i++) {
+      const row = await fetchRow(id), m = meta();
+      if (!row && m.version > 0) { lost = true; break; }        // rang disparu : mot de passe changé ailleurs
+      let push = !row || m.dirty;
+      if (row && row.version !== m.version) {                   // un autre appareil a écrit : on fusionne
+        const remote = cleanState(await unseal(row.data));
+        const merged = merge(state, remote), news = !same(merged, state);
+        state = merged; store(); push = !same(merged, remote);
+        if (news) render();
+      }
+      if (!push) { setMeta({ version: row.version, dirty: false }); ok = true; break; }
+      const sent = JSON.stringify(state);
+      const v = await rpc('planning_put', { p_id: id, p_data: await seal(state), p_version: row ? row.version : 0 });
+      if (v > 0) { setMeta({ version: v, dirty: JSON.stringify(state) !== sent }); ok = true; }   // -1 : écriture simultanée, on recommence
+    }
+    setStatus(ok ? 'synchronisé' : lost ? 'données locales' : 'synchronisation en attente');
+  } catch (e) {
+    setStatus(navigator.onLine === false ? 'hors ligne, données locales' : 'synchronisation impossible, données locales');
+    console.warn('sync', e);
+  }
+  $('#lost').hidden = !lost;
+  syncing = false;
+  if (again || (ok && meta().dirty)) { again = false; clearTimeout(syncT); syncT = setTimeout(sync, 300); }
+  return ok;
+}
+const opened = () => !$('#app').hidden;
+document.addEventListener('visibilitychange', () => { if (!document.hidden && opened()) sync(); });
+addEventListener('online', () => { if (opened()) sync(); });
+addEventListener('storage', e => {                              // même cave ouverte dans un autre onglet
+  if (e.key !== KEY || !e.newValue || !opened()) return;
+  const merged = merge(state, cleanState(JSON.parse(e.newValue))); if (!same(merged, state)) { state = merged; render(); }
+});
+
+/* ---------- textes d'une bouteille ---------- */
+const kindText = b => { const t = TYPES[b.type]; return t.fam === 'vin' ? [t.label, (COLORS[b.color] || '').toLowerCase()].filter(Boolean).join(', ') : t.label; };
+function age(b) {
+  const y = new Date().getFullYear();
+  if (!b.from && !b.to) return null;
+  if (b.from && y < b.from) return { k: 'wait', t: `À garder jusqu'en ${b.from}` };
+  if (b.to && y > b.to) return { k: 'late', t: `À boire sans attendre (idéal jusqu'en ${b.to})` };
+  return { k: 'ready', t: b.to ? `À boire d'ici ${b.to}` : 'Prête à boire' };
+}
+const isReady = b => { const a = age(b); return !!a && a.k !== 'wait'; };
+const lacks = b => !b.price || !b.food.length;
+const hay = b => norm([b.name, b.vintage || '', b.region, kindText(b), b.food.join(' '), b.pairing, b.note, b.about].join(' '));
+
+/* ---------- filtres ---------- */
+const FAMS = { '': 'Toutes boissons', rouge: 'Vins rouges', blanc: 'Vins blancs', rose: 'Vins rosés', champagne: 'Champagne et bulles', vin: 'Tous les vins', autre: 'Apéritifs et autres' };
+function inFam(b, f) {
+  if (!f) return true;
+  if (f === 'vin' || f === 'autre') return TYPES[b.type].fam === f;
+  if (f.startsWith('t:')) return b.type === f.slice(2);
+  return f === 'champagne' ? b.type === f : b.color === f && b.type !== 'champagne';
+}
+function matches(b) {
+  const words = norm(ui.q).split(' ').filter(Boolean), h = words.length ? hay(b) : '';
+  return inFam(b, ui.fam) && (!ui.food || b.food.includes(ui.food)) && (!ui.ready || isReady(b)) && words.every(w => h.includes(w));
+}
+const filtering = () => !!(ui.q.trim() || ui.fam || ui.food || ui.ready);
+
+/* ---------- rendu ---------- */
+function render() {
+  if (!opened()) return;
+  const all = live('bottles'), ps = places(), n = count(all);
+  if (ui.place && !get('places', ui.place)) ui.place = '';
+  $('#sum').textContent = `${n ? pl(n, 'bouteille') : 'Aucune bouteille'}`;
+  $$('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === ui.tab));
+  for (const t of ['stock', 'archive', 'types']) $('#tab-' + t).hidden = ui.tab !== t;
+  $('#places').innerHTML = ps.map(p => {
+    const k = count(all.filter(b => b.place === p.id));
+    return `<button class="place" data-act="place" data-id="${p.id}" aria-pressed="${ui.place === p.id}">${PLACE_TYPES[p.type].icon}<span><b>${esc(p.name)}</b><small class="num">${k ? pl(k, 'bouteille') : 'Vide'}</small></span></button>`;
+  }).join('') + `<button class="place new" data-act="newplace">${ICON.plus}<span>Nouvel emplacement</span></button>`;
+  const types = [...new Set(all.map(b => b.type))].sort((a, b) => TYPE_RANK[a] - TYPE_RANK[b]);
+  if (ui.fam.startsWith('t:') && !types.includes(ui.fam.slice(2))) ui.fam = '';
+  $('#fFam').innerHTML = Object.entries(FAMS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')
+    + (types.length ? `<optgroup label="Par type">${types.map(t => `<option value="t:${t}">${TYPES[t].label}</option>`).join('')}</optgroup>` : '');
+  $('#fFam').value = ui.fam;
+  $('#fFood').innerHTML = `<option value="">Tous accords</option>` + FOODS.map(f => `<option>${f}</option>`).join('');
+  $('#fFood').value = ui.food;
+  $('#viewSeg').innerHTML = [['shelf', 'Étagères'], ['list', 'Liste']].map(([k, l]) => `<button data-act="view" data-id="${k}" aria-pressed="${ui.view === k}" aria-label="${l}" title="${l}">${ICON[k]}</button>`).join('');
+  $('#known').innerHTML = [...new Set([...all, ...live('archive').map(a => a.b)].map(b => b.name))].sort().map(x => `<option value="${esc(x)}">`).join('');
+  renderStock();
+  if (ui.tab === 'archive') renderArchive();
+  if (ui.tab === 'types') renderTypes();
+  if ($('#dlgBottle').open) openBottle($('#dlgBottle').dataset.id);      // la fiche ouverte suit les changements
+}
+
+const item = b => `<button class="item" data-act="open" data-id="${b.id}" aria-label="${esc([b.name, b.vintage || '', kindText(b), pl(b.qty, 'bouteille')].filter(Boolean).join(', '))}">
+  <span class="stand">${bottle(b.type, b.color).repeat(Math.min(3, b.qty))}</span>${b.qty > 1 ? `<span class="qty num">${b.qty}</span>` : ''}
+  <span class="cap"><span class="nm">${esc(b.name)}</span><span class="vt num${isReady(b) ? ' ready' : ''}">${b.vintage || (TYPES[b.type].fam === 'vin' ? '' : esc(TYPES[b.type].short || TYPES[b.type].label))}</span></span></button>`;
+
+const line = b => `<div class="row">${bottle(b.type, b.color)}
+  <button class="main" data-act="open" data-id="${b.id}"><b>${esc(b.name)}</b>${b.vintage ? ` <span class="num">${b.vintage}</span>` : ''}
+    <span class="meta">${esc([b.region && !norm(b.name).includes(norm(b.region)) ? b.region : kindText(b), PRICES[b.price], b.food.slice(0, 3).join(', ')].filter(Boolean).join(' · '))}</span></button>
+  <div class="step"><button data-act="out" data-id="${b.id}" aria-label="Sortir une bouteille de ${esc(b.name)}">${ICON.minus}</button><output class="num">${b.qty}</output><button data-act="more" data-id="${b.id}" aria-label="Ajouter une bouteille de ${esc(b.name)}">${ICON.plus}</button></div></div>`;
+
+function renderStock() {
+  const all = live('bottles'), hits = all.filter(matches).sort(byKind), known = new Set(places().map(p => p.id));
+  const miss = all.filter(lacks).length, ready = all.filter(isReady);
+  $('#notes').innerHTML = [
+    filtering() ? `<span class="num">${hits.length ? pl(count(hits.filter(b => !ui.place || b.place === ui.place)), 'bouteille') + ' sur ' + count(all) : 'Aucun résultat'}</span><button class="link" data-act="clear">Tout afficher</button>` : '',
+    ready.length && !ui.ready ? `<button class="link num" data-act="ready">${count(ready)} à boire</button>` : '',
+    miss && !filtering() ? `<button class="link num" data-act="fiches">${pl(miss, 'fiche')} à compléter</button>` : '',
+  ].filter(Boolean).join('');
+  const sections = places().filter(p => !ui.place || p.id === ui.place).map(p => ({ p, list: hits.filter(b => b.place === p.id) }));
+  const orphans = hits.filter(b => !known.has(b.place));
+  if (orphans.length && !ui.place) sections.push({ p: { id: '', name: 'Sans emplacement', type: 'etagere' }, list: orphans });
+  const shown = filtering() ? sections.filter(s => s.list.length) : sections;
+  $('#stock').innerHTML = shown.map(({ p, list }) => `<section class="rayon"><header>${PLACE_TYPES[p.type].icon}<h2>${esc(p.name)}</h2><span class="n num">${count(list) || ''}</span><span class="sp"></span>
+    ${p.id ? `${list.length ? `<button class="ghost icon" data-act="add" data-id="${p.id}" aria-label="Ajouter une bouteille dans ${esc(p.name)}" title="Ajouter ici">${ICON.plus}</button>` : ''}<button class="ghost icon" data-act="editplace" data-id="${p.id}" aria-label="Modifier l'emplacement ${esc(p.name)}" title="Modifier l'emplacement">${ICON.pencil}</button>` : ''}</header>`
+    + (ui.view === 'list'
+      ? `<div class="rows">${list.map(line).join('') || `<div class="row"><span></span><span class="meta">Aucune bouteille ici.</span><button data-act="add" data-id="${p.id}">Ajouter</button></div>`}</div>`
+      : `<div class="shelf">${list.map(item).join('')}${p.id && !list.length ? `<button class="item add" data-act="add" data-id="${p.id}" aria-label="Ajouter une bouteille dans ${esc(p.name)}"><span class="stand"><span class="ghost">${ICON.plus}</span></span><span class="cap">Ajouter</span></button>` : ''}</div>`)
+    + `</section>`).join('') || `<div class="empty"><p>${filtering() ? 'Aucune bouteille ne correspond à cette recherche.' : 'Créez un premier emplacement pour ranger vos bouteilles.'}</p></div>`;
+}
+
+function renderArchive() {
+  const all = live('archive').sort((a, b) => b.at.localeCompare(a.at) || b.m - a.m), list = all.filter(a => !ui.arch || a[ui.arch]);
+  let html = '', month = '';
+  for (const a of list) {
+    const mo = day(a.at).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+    if (mo !== month) { html += (month ? '</div>' : '') + `<h2 class="month">${mo}</h2><div class="rows">`; month = mo; }
+    const b = a.b;
+    html += `<div class="row arch">${bottle(b.type, b.color)}<div><b>${esc(b.name)}</b>${b.vintage ? ` <span class="num">${b.vintage}</span>` : ''}${b.qty > 1 ? ` <span class="num">× ${b.qty}</span>` : ''}
+      <span class="meta">${esc([day(a.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }), kindText(b), a.word].filter(Boolean).join(' · '))}</span></div>
+      <div class="act"><button class="icon tog loved" data-act="aloved" data-id="${a.id}" aria-pressed="${a.loved}" aria-label="Appréciée" title="Appréciée">${ICON.heart}</button>
+      <button class="icon tog" data-act="agift" data-id="${a.id}" aria-pressed="${a.gift}" aria-label="Offerte" title="Offerte">${ICON.gift}</button>
+      <button class="icon" data-act="aback" data-id="${a.id}" aria-label="Remettre en stock" title="Remettre en stock">${ICON.back}</button>
+      <button class="icon ghost" data-act="adel" data-id="${a.id}" aria-label="Effacer de l'archive" title="Effacer de l'archive">${ICON.trash}</button></div></div>`;
+  }
+  const n = f => count(all.filter(a => !f || a[f]).map(a => a.b));
+  $('#tab-archive').innerHTML = all.length ? `<div class="seg num">${[['', 'Toutes'], ['loved', 'Appréciées'], ['gift', 'Offertes']].map(([k, l]) => `<button data-act="arch" data-id="${k}" aria-pressed="${ui.arch === k}">${l} ${n(k)}</button>`).join('')}</div>`
+    + (html ? html + '</div>' : `<div class="empty"><p>Aucune bouteille ${ui.arch === 'gift' ? 'offerte' : 'marquée comme appréciée'} pour l'instant.</p></div>`)
+    : `<div class="empty"><p>Les bouteilles que vous sortez et archivez apparaissent ici, avec celles que vous avez aimées et celles que vous avez offertes.</p></div>`;
+}
+
+function renderTypes() {
+  const all = live('bottles'), n = Object.fromEntries(Object.keys(TYPES).map(t => [t, count(all.filter(b => b.type === t))]));
+  const mine = Object.keys(TYPES).filter(t => n[t]).sort((a, b) => n[b] - n[a]);
+  const tint = t => { const c = {}; all.filter(b => b.type === t && b.color).forEach(b => { c[b.color] = (c[b.color] || 0) + b.qty; }); return Object.keys(c).sort((a, b) => c[b] - c[a])[0] || TYPE_TINT[t] || ''; };
+  const card = k => { const t = TYPES[k]; return `<article class="fiche"><div class="fig">${bottle(k, TYPE_TINT[k])}</div><div><h3>${t.label}</h3><p>${t.forme}</p>
+    <dl><div><dt>Service</dt><dd>${t.service}</dd></div><div><dt>Garde</dt><dd>${t.garde}</dd></div><div><dt>Avec</dt><dd>${t.avec}</dd></div></dl>
+    ${n[k] ? `<button class="link num" data-act="seetype" data-id="${k}">${n[k] > 1 ? `Voir mes ${n[k]} bouteilles` : 'Voir ma bouteille'}</button>` : ''}</div></article>`; };
+  const of = f => Object.keys(TYPES).filter(k => TYPES[k].fam === f).map(card).join('');
+  $('#tab-types').innerHTML = (mine.length ? `<h2 class="sect" style="margin-top:6px">Ce que contient ma cave</h2><div class="shelf lineup">${mine.map(t => `<button class="item" data-act="seetype" data-id="${t}"><span class="stand">${bottle(t, tint(t))}</span><span class="cap"><b class="num">${n[t]}</b><br>${TYPES[t].short || TYPES[t].label}</span></button>`).join('')}</div>` : '')
+    + `<h2 class="sect">Les vins</h2><p class="intro">Les silhouettes sont dessinées à la même échelle. Les températures et les durées de garde sont des repères généraux ; la fiche de chaque bouteille est plus précise.</p><div class="cards">${of('vin')}</div>`
+    + `<h2 class="sect">Les apéritifs et les autres</h2><div class="cards">${of('autre')}</div>`;
+}
+const TYPE_TINT = { bordeaux: 'rouge', bourgogne: 'rouge', rhone: 'rouge', loire: 'blanc', alsace: 'blanc', champagne: 'blanc', provence: 'rose', sudouest: 'rouge', jura: 'blanc', doux: 'rouge', monde: 'rouge' };
+
+/* ---------- dialogues ---------- */
+const open = (id, html) => { const d = $(id); document.body.append($('#toast')); d.innerHTML = html; if (!d.open) d.showModal(); d.scrollTop = 0; placeToast(); return d; };
+const close = id => { const d = $(id); if (d.open) d.close(); };
+const placeOpts = (sel, name, skip) => `<div class="opts">${places().filter(p => p.id !== skip).map(p => `<label><input type="radio" name="${name}" value="${p.id}" ${p.id === sel ? 'checked' : ''} required>${PLACE_TYPES[p.type].icon}${esc(p.name)}</label>`).join('')}</div>`;
+const stepper = (id, v, max) => `<div class="step"><button type="button" data-step="-1" data-for="${id}" aria-label="Moins">${ICON.minus}</button><input type="number" inputmode="numeric" id="${id}" value="${v}" min="1" max="${max}" required style="width:64px;text-align:center" aria-label="Nombre de bouteilles"><button type="button" data-step="1" data-for="${id}" aria-label="Plus">${ICON.plus}</button></div>`;
+const title = b => `${esc(b.name)}${b.vintage ? ` <span class="num">${b.vintage}</span>` : ''}`;
+
+function openBottle(id) {
+  const b = get('bottles', id); if (!b) return close('#dlgBottle');
+  $('#dlgBottle').dataset.id = id;
+  const a = age(b), p = get('places', b.place);
+  const facts = [['Origine', b.region], ['Prix', PRICES[b.price]], ['Avec', [b.food.join(', '), b.pairing].filter(Boolean).join('. ')], ['Garde', a && a.t], ['Service', b.temp || TYPES[b.type].service], ['À propos', b.about], ['Ma note', b.note]].filter(x => x[1]);
+  open('#dlgBottle', `<div class="in"><div class="hero"><div class="fig">${bottle(b.type, b.color)}</div><div class="tx"><h3>${title(b)}</h3>
+      <div class="q">${kindText(b)}</div><div class="q num">${pl(b.qty, 'bouteille')}, ${esc(p ? p.name : 'sans emplacement')}</div></div></div>
+    <div class="acts"><button class="primary" data-act="out" data-id="${b.id}">${ICON.minus}Sortir une bouteille</button>
+      <button data-act="more" data-id="${b.id}">${ICON.plus}Ajouter une</button><button data-act="move" data-id="${b.id}" ${places().length < 2 ? 'disabled' : ''}>${ICON.move}Déplacer</button></div>
+    <dl>${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+    <div class="foot"><button class="ghost" data-act="edit" data-id="${b.id}">${ICON.pencil}Modifier</button><span class="sp"></span><button data-close>Fermer</button></div></div>`);
+}
+
+/* ---------- ajouter / modifier ---------- */
+let auto = {};      // champs remplis automatiquement : une saisie manuelle les fige
+function openEdit(id, place) {
+  const b = id ? get('bottles', id) : null, v = b || { name: '', type: 'bordeaux', color: 'rouge', vintage: 0, qty: 1, place: place || ui.place || localStorage.getItem('cave.last') || '', food: [], price: 0 };
+  if (!get('places', v.place)) v.place = (places()[0] || {}).id;
+  if (!v.place) return openPlace();
+  auto = b ? {} : { type: true, color: true, region: true, vintage: true };
+  const fam = TYPES[v.type].fam;
+  open('#dlgEdit', `<form class="in" id="fEdit" data-id="${b ? b.id : ''}" novalidate>
+    <h3>${b ? 'Modifier la bouteille' : 'Ajouter une bouteille'}</h3>
+    <label class="fld"><span>Nom, tel qu'écrit sur l'étiquette</span><input type="text" id="eName" list="known" maxlength="120" required autocomplete="off" value="${esc(v.name)}" placeholder="Chablis Domaine des Tilleuls 2022"></label>
+    <div class="two"><div class="fld"><span>Nombre</span>${stepper('eQty', v.qty, 999)}</div>
+      <label class="fld" id="eVintW"><span>Millésime</span><input type="text" inputmode="numeric" id="eVint" maxlength="4" value="${v.vintage || ''}" placeholder="Facultatif"></label></div>
+    <fieldset class="fld"><legend>Emplacement</legend>${placeOpts(v.place, 'ePlace')}</fieldset>
+    <fieldset class="fld" id="eColorW"><legend>Couleur</legend><div class="opts">${Object.entries(COLORS).map(([k, l]) => `<label><input type="radio" name="eColor" value="${k}" ${k === v.color ? 'checked' : ''}><span class="drop" style="background:var(--${k})"></span>${l}</label>`).join('')}</div></fieldset>
+    <fieldset class="fld"><legend>Type</legend><div class="seg" style="justify-self:start;margin-bottom:8px"><button type="button" data-fam="vin" aria-pressed="${fam === 'vin'}">Vins</button><button type="button" data-fam="autre" aria-pressed="${fam === 'autre'}">Apéritifs et autres</button></div>
+      <div class="kinds" id="eKinds"></div></fieldset>
+    <details ${b ? 'open' : ''}><summary>Prix, accords, garde et note</summary><div class="more">
+      <div class="two"><label class="fld"><span>Origine, appellation</span><input type="text" id="eRegion" maxlength="80" value="${esc(v.region || '')}"></label>
+        <label class="fld"><span>Gamme de prix</span><select id="ePrice"><option value="0">Non précisée</option>${PRICES.slice(1).map((p, i) => `<option value="${i + 1}" ${v.price === i + 1 ? 'selected' : ''}>${p}</option>`).join('')}</select></label></div>
+      <fieldset class="fld"><legend>Va bien avec</legend><div class="opts small">${FOODS.map(f => `<label><input type="checkbox" name="eFood" value="${f}" ${v.food.includes(f) ? 'checked' : ''}>${f}</label>`).join('')}</div></fieldset>
+      <label class="fld"><span>Plat idéal</span><input type="text" id="ePairing" maxlength="300" value="${esc(v.pairing || '')}"></label>
+      <div class="two"><label class="fld"><span>À boire à partir de</span><input type="text" inputmode="numeric" id="eFrom" maxlength="4" value="${v.from || ''}" placeholder="Année"></label>
+        <label class="fld"><span>Jusqu'en</span><input type="text" inputmode="numeric" id="eTo" maxlength="4" value="${v.to || ''}" placeholder="Année"></label></div>
+      <label class="fld"><span>Température de service</span><input type="text" id="eTemp" maxlength="40" value="${esc(v.temp || '')}" placeholder="16–18 °C"></label>
+      <label class="fld"><span>Ma note</span><textarea id="eNote" rows="2" maxlength="500">${esc(v.note || '')}</textarea></label>
+    </div></details>
+    <div class="foot">${b ? `<button type="button" class="ghost" data-close>Annuler</button><span class="sp"></span><button class="primary" type="submit">Enregistrer</button>`
+      : `<button type="button" class="ghost" data-close>Fermer</button><span class="sp"></span><button type="button" data-act="addnext">Ajouter et continuer</button><button class="primary" type="submit">Ajouter</button>`}</div></form>`);
+  drawKinds(fam, v.type);
+  if (!b) $('#eName').focus();
+}
+const radio = (name, root = document) => { const i = $(`input[name=${name}]:checked`, root); return i ? i.value : ''; };
+function drawKinds(fam, sel) {
+  const color = radio('eColor') || 'rouge';
+  $$('#dlgEdit [data-fam]').forEach(b => b.setAttribute('aria-pressed', b.dataset.fam === fam));
+  $('#eKinds').innerHTML = Object.entries(TYPES).filter(([, t]) => t.fam === fam).map(([k, t]) => `<label><input type="radio" name="eType" value="${k}" ${k === sel ? 'checked' : ''}>${bottle(k, color)}${t.short || t.label}</label>`).join('');
+  $('#eColorW').hidden = fam !== 'vin';
+}
+// À chaque frappe : reconnaît une bouteille déjà connue, sinon une appellation ou une marque.
+function autofill() {
+  const name = $('#eName').value, year = (name.match(/\b(19[4-9]\d|20[0-4]\d)\b/) || [])[1];
+  if (auto.vintage) $('#eVint').value = year || '';
+  const known = [...live('bottles'), ...live('archive').map(a => a.b)].find(b => norm(b.name) === norm(name)), g = known || guess(name);
+  if (known && !$('#fEdit').dataset.known) {
+    $('#fEdit').dataset.known = 1;
+    $('#ePrice').value = known.price; $('#ePairing').value = known.pairing; $('#eTemp').value = known.temp;
+    $$('input[name=eFood]').forEach(i => { i.checked = known.food.includes(i.value); });
+  }
+  if (!g) return;
+  if (auto.region) $('#eRegion').value = g.region || '';
+  if (auto.color && g.color) { const i = $(`input[name=eColor][value=${g.color}]`); if (i) i.checked = true; }
+  if (auto.type) drawKinds(TYPES[g.type].fam, g.type); else if (auto.color) drawKinds(TYPES[radio('eType')].fam, radio('eType'));
+}
+function submitEdit(next) {
+  const f = $('#fEdit'), id = f.dataset.id, type = radio('eType') || 'autre', vintage = int($('#eVint').value, 1800, 2200);
+  let name = $('#eName').value.trim().replace(/\s+/g, ' ');
+  if (vintage) { const cut = name.replace(new RegExp(`\\s*\\b${vintage}\\b`), '').trim(); if (cut) name = cut; }     // le millésime a son propre champ
+  if (!name) { $('#eName').focus(); return toast('Indiquez au moins un nom.'); }
+  if ($('#eVint').value.trim() && !vintage) { $('#eVint').focus(); return toast('Le millésime doit être une année, par exemple 2019.'); }
+  const old = id && get('bottles', id), place = radio('ePlace'), n = int($('#eQty').value, 1, 999) || 1;
+  const b = cleanBottle({ ...(old || {}), id: id || uid(), name, type, color: radio('eColor'), vintage, place, qty: n, region: $('#eRegion').value, price: $('#ePrice').value,
+    food: $$('input[name=eFood]:checked').map(i => i.value), pairing: $('#ePairing').value, from: $('#eFrom').value, to: $('#eTo').value, temp: $('#eTemp').value, note: $('#eNote').value });
+  if (id) {
+    if (!old) { close('#dlgEdit'); return toast('Cette bouteille a été retirée depuis un autre appareil.'); }
+    change(() => { state.bottles[id] = { ...b, m: old.m }; }, 'Bouteille modifiée');
+    return close('#dlgEdit');
+  }
+  localStorage.setItem('cave.last', place);
+  const spot = get('places', place).name;
+  change(() => put(b, place, n), `${n > 1 ? `${n} bouteilles ajoutées` : 'Bouteille ajoutée'} : ${spot}`);
+  if (next) openEdit(null, place); else close('#dlgEdit');
+}
+
+/* ---------- sortir, déplacer ---------- */
+function openOut(id) {
+  const b = get('bottles', id); if (!b) return;
+  open('#dlgOut', `<form class="in" id="fOut" data-id="${id}"><h3>Sortir ${title(b)}</h3>
+    ${b.qty > 1 ? `<div class="fld"><span>Nombre de bouteilles (sur ${b.qty})</span>${stepper('oQty', 1, b.qty)}</div>` : ''}
+    <div class="big"><label class="loved"><input type="checkbox" id="oLoved">${ICON.heart}Appréciée</label><label><input type="checkbox" id="oGift">${ICON.gift}Offerte</label></div>
+    <label class="fld"><span>Un mot à retenir (facultatif)</span><input type="text" id="oWord" maxlength="300" autocomplete="off" placeholder="Servi avec un gigot, pour un anniversaire…"></label>
+    <div class="foot"><button type="button" class="ghost danger" data-act="outdel" data-id="${id}">Supprimer sans archiver</button><span class="sp"></span><button type="button" data-close>Annuler</button><button class="primary" type="submit">Archiver</button></div></form>`);
+  $('#fOut .primary').focus();
+}
+function submitOut(id, keep) {
+  const b = get('bottles', id); if (!b) return close('#dlgOut');
+  const n = Math.min(b.qty, int(($('#oQty') || { value: 1 }).value, 1, 999) || 1), gift = $('#oGift').checked, loved = $('#oLoved').checked, word = $('#oWord').value;
+  change(() => {
+    if (keep) { const a = uid(); state.archive[a] = { ...CLEAN.archive({ id: a, at: today(), gift, loved, word, b: { ...b, qty: n } }), m: 0 }; }
+    take(b, n);
+  }, keep ? (n > 1 ? `${n} bouteilles archivées` : 'Bouteille archivée') : (n > 1 ? `${n} bouteilles supprimées` : 'Bouteille supprimée'));
+  close('#dlgOut'); close('#dlgBottle');
+}
+function openMove(id) {
+  const b = get('bottles', id); if (!b) return;
+  open('#dlgMove', `<form class="in" id="fMove" data-id="${id}"><h3>Déplacer ${title(b)}</h3>
+    ${b.qty > 1 ? `<div class="fld"><span>Nombre de bouteilles (sur ${b.qty})</span>${stepper('mQty', 1, b.qty)}</div>` : ''}
+    <fieldset class="fld"><legend>Vers</legend>${placeOpts('', 'mPlace', b.place)}</fieldset>
+    <div class="foot"><button type="button" data-close>Annuler</button><button class="primary" type="submit">Déplacer</button></div></form>`);
+}
+function submitMove(id) {
+  const b = get('bottles', id), to = get('places', radio('mPlace')); if (!b || !to) return close('#dlgMove');
+  const n = Math.min(b.qty, int(($('#mQty') || { value: 1 }).value, 1, 999) || 1);
+  change(() => { if (n === b.qty && !live('bottles').some(x => x.place === to.id && sameRef(x, b))) b.place = to.id; else { put({ ...structuredClone(b), id: uid() }, to.id, n); take(b, n); } }, `${n > 1 ? `${n} bouteilles déplacées` : 'Bouteille déplacée'} : ${to.name}`);
+  close('#dlgMove');
+}
+
+/* ---------- emplacements ---------- */
+function openPlace(id) {
+  const p = id ? get('places', id) : null, n = p ? count(live('bottles').filter(b => b.place === id)) : 0;
+  open('#dlgPlace', `<form class="in" id="fPlace" data-id="${p ? id : ''}"><h3>${p ? 'Modifier l\'emplacement' : 'Nouvel emplacement'}</h3>
+    <label class="fld"><span>Nom</span><input type="text" id="pName" maxlength="40" required autocomplete="off" value="${esc(p ? p.name : '')}" placeholder="Garage, buffet du salon…"></label>
+    <fieldset class="fld"><legend>Genre</legend><div class="opts">${Object.entries(PLACE_TYPES).map(([k, t]) => `<label><input type="radio" name="pType" value="${k}" ${k === (p ? p.type : 'placard') ? 'checked' : ''}>${t.icon}${t.label}</label>`).join('')}</div></fieldset>
+    ${p && places().length > 1 ? `<label class="chk"><input type="checkbox" id="pFirst"> Afficher en premier</label>` : ''}
+    ${n && places().length > 1 ? `<label class="fld" id="pToW" hidden><span>Où ranger ses ${pl(n, 'bouteille')} ?</span><select id="pTo">${places().filter(x => x.id !== id).map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label>` : ''}
+    <div class="foot">${p ? `<button type="button" class="ghost danger" data-act="delplace" data-id="${id}" ${n && places().length < 2 ? 'disabled' : ''}>Supprimer</button>` : ''}<span class="sp"></span><button type="button" data-close>Annuler</button><button class="primary" type="submit">Enregistrer</button></div></form>`);
+  if (!p) $('#pName').focus();
+}
+function submitPlace() {
+  const id = $('#fPlace').dataset.id || 'p-' + uid(), name = $('#pName').value.trim(), type = radio('pType'), ps = places(), old = state.places[id]; if (!name) return;
+  const order = $('#pFirst') && $('#pFirst').checked ? ps[0].order - 1 : old ? old.order : (ps.length ? ps[ps.length - 1].order + 1 : 1);
+  change(() => { state.places[id] = { ...CLEAN.places({ id, name, type, order }), m: old ? old.m : 0 }; }, old ? 'Emplacement modifié' : 'Emplacement ajouté');
+  close('#dlgPlace'); if ($('#dlgSet').open) openSettings();
+}
+function deletePlace(id, btn) {
+  const w = $('#pToW');
+  if (w && w.hidden) { w.hidden = false; btn.textContent = 'Déplacer et supprimer'; return $('#pTo').focus(); }
+  const to = w ? $('#pTo').value : '', name = get('places', id).name;
+  change(() => {
+    for (const b of live('bottles').filter(x => x.place === id)) { const twin = live('bottles').find(x => x.place === to && sameRef(x, b)); if (twin) { twin.qty += b.qty; drop('bottles', b.id); } else b.place = to; }
+    drop('places', id);
+  }, `Emplacement supprimé : ${name}`);
+  close('#dlgPlace'); if ($('#dlgSet').open) openSettings();
+}
+
+/* ---------- fiches : demander les informations, puis les coller ---------- */
+const INFO = ['region', 'price', 'food', 'pairing', 'from', 'to', 'temp', 'about'];
+function askText(list) {
+  const rows = list.map(b => ({ id: b.id, nom: b.name, ...(b.vintage ? { millesime: b.vintage } : {}), type: kindText(b), ...(b.region ? { origine: b.region } : {}) }));
+  return `Voici des bouteilles de ma cave dont la fiche est vide. Pour chacune, cherche sur le web (producteur, caviste, critique) et réponds par un seul bloc JSON, que je collerai tel quel dans mon site.
+
+Format : {"fiches":[{"id":"…","region":"…","price":2,"food":["…"],"pairing":"…","from":2026,"to":2032,"temp":"16–18 °C","about":"…"}]}
+
+- id : recopié à l'identique.
+- region : appellation ou origine.
+- price : prix public actuel d'une bouteille en France. ${PRICES.slice(1).map((p, i) => `${i + 1} = ${p.toLowerCase()}`).join(', ')}.
+- food : un à quatre mots, uniquement parmi : ${FOODS.join(', ')}.
+- pairing : un ou deux plats précis.
+- from, to : années de début et de fin de la période idéale pour la boire. Omets-les pour les spiritueux et les bouteilles sans millésime.
+- temp : température ou mode de service.
+- about : une ou deux phrases sur le domaine et le style.
+- Si tu n'es pas sûr d'une information, omets le champ plutôt que de l'inventer, et signale-le après le bloc.
+
+Bouteilles :
+${JSON.stringify(rows, null, 1)}`;
+}
+function openFiches() {
+  const list = live('bottles').filter(lacks).sort(byKind);
+  open('#dlgFiches', `<form class="in" id="fFiches"><h3>Compléter les fiches</h3>
+    <p class="hint">Prix, accords, garde et description peuvent être recherchés par Claude. Copiez la demande, envoyez-la-lui, puis collez sa réponse ici. Seuls le nom, le millésime et le type des bouteilles sont dans la demande.</p>
+    ${list.length ? `<div class="setline"><button type="button" class="primary" data-act="copyask">Copier la demande (${pl(list.length, 'fiche')})</button></div>` : `<p class="hint">Toutes les fiches sont déjà remplies.</p>`}
+    <label class="fld"><span>Réponse de Claude</span><textarea id="fText" rows="7" placeholder='{"fiches":[…]}' spellcheck="false"></textarea></label>
+    <label class="chk"><input type="checkbox" id="fOver"> Remplacer les informations déjà saisies</label>
+    <div class="foot"><button type="button" data-close>Fermer</button><button class="primary" type="submit">Remplir les fiches</button></div></form>`);
+}
+// Trouve le premier bloc JSON complet dans un texte : la réponse peut être entourée de phrases.
+function findJson(s) {
+  for (let a = s.search(/[{[]/); a >= 0;) {
+    let depth = 0, quoted = false, i = a;
+    for (; i < s.length; i++) {
+      const c = s[i];
+      if (quoted) { if (c === '\\') i++; else if (c === '"') quoted = false; }
+      else if (c === '"') quoted = true;
+      else if (c === '{' || c === '[') depth++;
+      else if ((c === '}' || c === ']') && --depth === 0) break;
+    }
+    try { const v = JSON.parse(s.slice(a, i + 1)); if (Array.isArray(v) ? v.some(x => x && x.id) : v.fiches) return v; } catch (e) { /* pas un bloc JSON : on cherche plus loin */ }
+    const next = s.slice(a + 1).search(/[{[]/); a = next < 0 ? -1 : a + 1 + next;
+  }
+  return null;
+}
+function submitFiches() {
+  const data = findJson($('#fText').value); if (!data) return toast('Réponse illisible : collez le bloc JSON en entier.');
+  const list = [].concat(Array.isArray(data) ? data : data.fiches), over = $('#fOver').checked;
+  const empty = v => !v || (Array.isArray(v) && !v.length);
+  const hits = list.filter(f => f && get('bottles', String(f.id)));
+  if (!hits.length) return toast('Aucune bouteille de la cave ne correspond à cette réponse.');
+  const n = new Set(hits.map(f => String(f.id))).size;
+  change(() => { for (const f of hits) { const b = get('bottles', String(f.id)), info = cleanInfo(f); for (const k of INFO) if (!empty(info[k]) && (over || empty(b[k]))) b[k] = info[k]; } },
+    `${n > 1 ? `${n} fiches complétées` : 'Fiche complétée'}${list.length > hits.length ? `, ${list.length - hits.length} non reconnue${list.length - hits.length > 1 ? 's' : ''}` : ''}`);
+  close('#dlgFiches');
+}
+
+/* ---------- réglages ---------- */
+function openSettings() {
+  open('#dlgSet', `<div class="in"><h3>Réglages</h3>
+    <div class="fld"><span>Emplacements</span><div class="plist">${places().map(p => `<button data-act="editplace" data-id="${p.id}">${PLACE_TYPES[p.type].icon}${esc(p.name)}${ICON.pencil}</button>`).join('')}<button data-act="newplace">${ICON.plus}Nouvel emplacement</button></div></div>
+    <div class="fld"><span>Fiches</span><div class="setline"><button data-act="fiches">Compléter les fiches</button></div></div>
+    <div class="fld"><span>Sauvegarde</span><div class="setline"><button data-act="export">Exporter</button><button data-act="import">Restaurer un fichier</button></div></div>
+    <div class="fld"><span>Mot de passe</span><div class="setline"><button data-act="password">Changer le mot de passe</button></div></div>
+    <p class="hint">La cave est synchronisée, chiffrée par votre mot de passe : saisissez le même sur un autre appareil pour la retrouver. Sans lui, personne ne peut la lire, et il ne peut pas être récupéré. Un export de temps en temps reste utile ; il est en clair.</p>
+    <div class="foot"><button data-close>Fermer</button></div></div>`);
+}
+function exportFile() {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 1)], { type: 'application/json' }));
+  a.download = `ma-cave-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+$('#fileImport').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return; let s;
+  try { s = JSON.parse(await f.text()); if (!s.places || !s.bottles) throw 0; s = cleanState(s); } catch (x) { return toast('Ce fichier n\'est pas une sauvegarde de la cave.'); }
+  const n = count(Object.values(s.bottles).filter(b => !b.del));
+  if (!confirm(`Remplacer le contenu actuel (${pl(count(live('bottles')), 'bouteille')}) par celui du fichier (${pl(n, 'bouteille')}) ?`)) return;
+  change(() => { for (const k of KINDS) {
+    for (const id in state[k]) if (!state[k][id].del && (!s[k][id] || s[k][id].del)) drop(k, id);
+    for (const [id, o] of Object.entries(s[k])) if (!o.del) state[k][id] = { ...o, m: (state[k][id] || { m: 0 }).m };
+  } }, 'Sauvegarde restaurée');
+  close('#dlgSet');
+};
+
+/* ---------- message bref ---------- */
+let toastT;
+function toast(msg, undo) {
+  const t = $('#toast'); clearTimeout(toastT);
+  t.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button type="button">Annuler</button>' : ''}`;
+  if (undo) $('button', t).onclick = undo;
+  t.classList.add('on'); placeToast();
+  toastT = setTimeout(() => { t.classList.remove('on'); if (t.hidePopover && t.matches(':popover-open')) t.hidePopover(); }, undo ? 7000 : 4000);
+}
+
+// Une fenêtre modale bloque tout ce qui est hors d'elle : le message se loge dans celle du dessus, pour rester cliquable.
+function placeToast() {
+  const t = $('#toast'), on = t.classList.contains('on'), host = (on && $$('dialog[open]').pop()) || document.body;
+  if (t.parentNode !== host) host.append(t);
+  if (on && t.showPopover && !t.matches(':popover-open')) t.showPopover();
+}
+$$('dialog').forEach(d => d.addEventListener('close', placeToast));
+
+/* ---------- événements ---------- */
+const ACT = {
+  add: id => openEdit(null, id), open: openBottle, edit: openEdit, out: openOut, move: openMove, settings: openSettings, fiches: openFiches,
+  more: id => { const b = get('bottles', id); if (!b) return; change(() => { b.qty++; }, `Une bouteille de plus : ${b.name}`); },
+  addnext: () => submitEdit(true), outdel: id => submitOut(id, false),
+  place: id => { ui.place = ui.place === id ? '' : id; render(); },
+  newplace: () => openPlace(), editplace: openPlace, delplace: deletePlace,
+  view: id => { ui.view = id; localStorage.setItem(VIEW, id); render(); },
+  clear: () => { ui.q = ui.fam = ui.food = ''; ui.ready = false; $('#q').value = ''; render(); },
+  ready: () => { ui.ready = true; render(); },
+  arch: id => { ui.arch = id; render(); },
+  aloved: id => change(() => { const a = get('archive', id); a.loved = !a.loved; }), agift: id => change(() => { const a = get('archive', id); a.gift = !a.gift; }),
+  aback: id => { const a = get('archive', id), home = get('places', a.b.place) || places()[0]; if (!home) return toast('Créez d\'abord un emplacement.'); change(() => { put(structuredClone(a.b), home.id, a.b.qty); drop('archive', id); }, `De retour en stock : ${home.name}`); },
+  adel: id => change(() => drop('archive', id), 'Effacée de l\'archive'),
+  seetype: id => { Object.assign(ui, { tab: 'stock', place: '', q: '', food: '', ready: false, fam: 't:' + id }); $('#q').value = ''; render(); scrollTo(0, 0); },
+  copyask: async () => { const t = askText(live('bottles').filter(lacks).sort(byKind)); try { await navigator.clipboard.writeText(t); toast('Demande copiée : collez-la dans une conversation avec Claude.'); } catch (e) { $('#fText').value = t; $('#fText').select(); toast('Copie bloquée par le navigateur : le texte est sélectionné, copiez-le à la main.'); } },
+  export: exportFile, import: () => $('#fileImport').click(),
+  password: () => { close('#dlgSet'); showLock('change'); },
+  lock: () => { forget(); showLock(); },
+  rejoin: () => { forget(); localStorage.removeItem(AUTH); setMeta({ version: 0, dirty: true }); showLock(); },
+  recreate: () => { setMeta({ version: 0, dirty: true }); sync(); },
+};
+document.addEventListener('click', e => {
+  if (e.target.tagName === 'DIALOG') {                          // clic hors du cadre : fermer, sauf formulaire entamé
+    const r = e.target.getBoundingClientRect(), out = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    if (out && e.target.id !== 'dlgEdit' && e.target.id !== 'dlgFiches') e.target.close(); return;
+  }
+  const b = e.target.closest('button'); if (!b) return;
+  const d = b.dataset;
+  if (d.close != null) b.closest('dialog').close();
+  else if (d.tab) { ui.tab = d.tab; render(); scrollTo(0, 0); }
+  else if (d.step) { const i = $('#' + d.for); i.value = Math.max(+i.min, Math.min(+i.max, (+i.value || 1) + +d.step)); }
+  else if (d.fam) { auto.type = false; const first = Object.keys(TYPES).find(k => TYPES[k].fam === d.fam); drawKinds(d.fam, TYPES[radio('eType')].fam === d.fam ? radio('eType') : first); }
+  else if (d.act) ACT[d.act](d.id, b);
+});
+document.addEventListener('submit', e => {
+  const f = e.target; if (f.id === 'lockForm') return; e.preventDefault();
+  if (f.id === 'fEdit') submitEdit();
+  else if (f.id === 'fOut') submitOut(f.dataset.id, true);
+  else if (f.id === 'fMove') submitMove(f.dataset.id);
+  else if (f.id === 'fPlace') submitPlace();
+  else if (f.id === 'fFiches') submitFiches();
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'q') { ui.q = t.value; renderStock(); }
+  else if (t.id === 'eName' && !$('#fEdit').dataset.id) autofill();
+  else if (t.id === 'eVint') auto.vintage = false;
+  else if (t.id === 'eRegion') auto.region = false;
+  else if (t.name === 'eColor') { auto.color = false; drawKinds('vin', radio('eType')); }
+  else if (t.name === 'eType') auto.type = false;
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'fFam') { ui.fam = e.target.value; render(); } else if (e.target.id === 'fFood') { ui.food = e.target.value; render(); }
+});
+
+/* ---------- mot de passe ----------
+   L'identifiant dérivé, gardé dans le navigateur, suffit à vérifier la saisie : il ne permet pas de retrouver le mot de passe. */
+let lockMode = 'open', pending = '';
+const forget = () => { localStorage.removeItem(OPEN); sessionStorage.removeItem(OPEN); vault = null; };
+function showLock(mode) {
+  lockMode = mode || (read(AUTH) ? 'open' : 'join'); pending = '';
+  const two = lockMode === 'create' || lockMode === 'change';
+  $('#lockMsg').textContent = { open: 'Entrez votre mot de passe.', join: 'Premier accès sur cet appareil : choisissez un mot de passe, ou saisissez celui de vos autres appareils.', change: 'Choisissez le nouveau mot de passe. Il faudra le saisir aussi sur vos autres appareils.' }[lockMode];
+  $('#pw2').hidden = !two; $('#pw2').required = two; $('#pw1').autocomplete = two ? 'new-password' : 'current-password';
+  $('#lockBtn').textContent = lockMode === 'change' ? 'Enregistrer' : 'Ouvrir';
+  $('#lockReset').hidden = lockMode !== 'open'; $('#lockCancel').hidden = lockMode !== 'change';
+  $('#pw1').value = $('#pw2').value = ''; $('#lockErr').textContent = ''; $('#keep').checked = !!localStorage.getItem(OPEN);
+  $$('dialog[open]').forEach(d => d.close());
+  $('#app').hidden = true; $('#lock').hidden = false; $('#pw1').focus();
+}
+function openApp(keep) {
+  if (keep != null) { const v = JSON.stringify(vault); localStorage.removeItem(OPEN); sessionStorage.removeItem(OPEN); (keep ? localStorage : sessionStorage).setItem(OPEN, v); }
+  $('#lock').hidden = true; $('#app').hidden = false;
+  const s = read(KEY); state = s && s.places ? cleanState(s) : blank();
+  render(); return sync();
+}
+$('#lockForm').onsubmit = async e => {
+  e.preventDefault();
+  const pw = $('#pw1').value, err = $('#lockErr'), btn = $('#lockBtn'); err.textContent = '';
+  if (!crypto.subtle) return err.textContent = 'Ce navigateur exige une connexion https pour le mot de passe.';
+  if (pw.length < 8) return err.textContent = lockMode === 'open' ? 'Mot de passe incorrect.' : 'Huit caractères au minimum.';
+  btn.disabled = true;
+  try {
+    const v = await derive(pw);
+    if (lockMode === 'open' && v.id !== read(AUTH).id) return err.textContent = 'Mot de passe incorrect.';
+    if (lockMode === 'join' || (lockMode === 'create' && pw !== pending)) {     // cette cave existe-t-elle déjà ?
+      let row, off = !SB_URL; try { if (!off) row = await fetchRow(v.id); } catch (x) { off = true; }
+      if (!row) {
+        lockMode = 'create'; pending = pw;
+        $('#lockMsg').textContent = off ? 'Impossible de vérifier en ligne si cette cave existe. Confirmez le mot de passe pour commencer ; la synchronisation se fera au retour du réseau.'
+          : 'Aucune cave n\'existe avec ce mot de passe. Confirmez-le pour créer la vôtre ou, si vous en avez déjà une, corrigez la saisie.';
+        $('#pw2').hidden = false; $('#pw2').value = ''; $('#lockBtn').textContent = 'Créer ma cave'; return setTimeout(() => $('#pw2').focus());
+      }
+    } else if (lockMode !== 'open' && pw !== $('#pw2').value) return err.textContent = 'Les deux saisies diffèrent.';
+    const old = lockMode === 'change' && vault && vault.id !== v.id ? vault.id : null;
+    if (old) {                                                   // la cave déménage sous le nouvel identifiant
+      if (await fetchRow(v.id)) return err.textContent = 'Ce mot de passe est déjà utilisé par une autre cave.';
+    }
+    clearTimeout(syncT); while (syncing) await new Promise(r => setTimeout(r, 80));     // ne pas changer de clé au milieu d'un envoi
+    if (old) setMeta({ version: 0, dirty: true });
+    vault = v; localStorage.setItem(AUTH, JSON.stringify({ id: v.id }));
+    const done = openApp($('#keep').checked);
+    if (old && await done) rpc('planning_delete', { p_id: old }).catch(() => {});
+  } catch (x) { console.warn('verrou', x); err.textContent = 'Connexion impossible pour le moment. Réessayez avec du réseau.'; }
+  finally { btn.disabled = false; }
+};
+$('#pw1').addEventListener('input', () => {                     // saisie corrigée : on revérifie avant de proposer une création
+  if (lockMode === 'create') { lockMode = 'join'; $('#pw2').hidden = true; $('#lockErr').textContent = ''; $('#lockBtn').textContent = 'Ouvrir'; }
+});
+$('#lockCancel').onclick = () => { if (vault) openApp(); else showLock(); };
+$('#resetBtn').onclick = () => {
+  if (!confirm('Le mot de passe ne peut pas être récupéré. Effacer la cave de cet appareil pour repartir de zéro ? La copie en ligne reste accessible avec l\'ancien mot de passe.')) return;
+  [KEY, AUTH, VIEW, SYNC, 'cave.last'].forEach(k => localStorage.removeItem(k)); forget(); state = blank(); showLock();
+};
+
+/* ---------- démarrage ---------- */
+document.body.insertAdjacentHTML('afterbegin', clipDefs());
+$('#lockRack').innerHTML = [['bordeaux', 'rouge'], ['bourgogne', 'blanc'], ['provence', 'rose'], ['alsace', 'blanc'], ['champagne', 'blanc'], ['anis', ''], ['whisky', '']].map(([t, c]) => bottle(t, c)).join('');
+$('#findIcon').innerHTML = ICON.search; $('#fab').innerHTML = ICON.plus + 'Ajouter';
+$('#bSet').innerHTML = ICON.gear + '<span>Réglages</span>'; $('#bLock').innerHTML = ICON.lock + '<span>Verrouiller</span>';
+vault = read(OPEN, sessionStorage) || read(OPEN);
+if (!vault || !vault.id || !vault.key) vault = null;
+if (vault && read(AUTH)) openApp(); else showLock();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
