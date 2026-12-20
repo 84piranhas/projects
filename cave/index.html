@@ -166,6 +166,14 @@
   .tog[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
   .tog[aria-pressed=true].loved .ic { fill: currentColor; }
   @media (max-width: 560px) { .row.arch { grid-template-columns: 34px minmax(0, 1fr); } .row.arch .act { grid-column: 2; } }
+  .picks { margin-top: 0; }
+  .row.pick { grid-template-columns: 20px 26px minmax(0, 1fr) 150px; }
+  .row.pick > input { width: 19px; height: 19px; margin: 0; accent-color: var(--accent); }
+  .row.pick label { cursor: pointer; font-size: 15px; }
+  .row.pick select { font-size: 15px; padding-left: 10px; }
+  .row.pick:has(> input:not(:checked)) > :not(input) { opacity: .45; }
+  .warn { display: block; font-size: 14px; color: var(--accent); }
+  @media (max-width: 560px) { .row.pick { grid-template-columns: 20px 26px minmax(0, 1fr); } .row.pick select { grid-column: 3; } }
   .month { font-size: 16px; font-weight: 600; margin: 22px 0 0; }
   .month::first-letter { text-transform: uppercase; }
   .empty { text-align: center; color: var(--muted); padding: 40px 16px; }
@@ -323,6 +331,7 @@
 <dialog id="dlgMove"></dialog>
 <dialog id="dlgPlace"></dialog>
 <dialog id="dlgFiches"></dialog>
+<dialog id="dlgList"></dialog>
 <datalist id="known"></datalist>
 <input type="file" id="fileImport" accept="application/json,.json" hidden>
 <div id="toast" popover="manual" role="status"></div>
@@ -592,7 +601,7 @@ function renderArchive() {
     const mo = day(a.at).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
     if (mo !== month) { html += (month ? '</div>' : '') + `<h2 class="month">${mo}</h2><div class="rows">`; month = mo; }
     const b = a.b;
-    html += `<div class="row arch">${bottle(b.type, b.color)}<div><b>${esc(b.name)}</b>${b.vintage ? ` <span class="num">${b.vintage}</span>` : ''}${b.qty > 1 ? ` <span class="num">× ${b.qty}</span>` : ''}
+    html += `<div class="row arch">${bottle(b.type, b.color)}<div><b>${esc(b.name)}</b>${b.vintage ? ` <span class="num">${b.vintage}</span>` : ''}${b.qty > 1 ? ` <span class="num">×&nbsp;${b.qty}</span>` : ''}
       <span class="meta">${esc([day(a.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }), kindText(b), a.word].filter(Boolean).join(' · '))}</span></div>
       <div class="act"><button class="icon tog loved" data-act="aloved" data-id="${a.id}" aria-pressed="${a.loved}" aria-label="Appréciée" title="Appréciée">${ICON.heart}</button>
       <button class="icon tog" data-act="agift" data-id="${a.id}" aria-pressed="${a.gift}" aria-label="Offerte" title="Offerte">${ICON.gift}</button>
@@ -649,6 +658,7 @@ function openEdit(id, place) {
   const fam = TYPES[v.type].fam;
   open('#dlgEdit', `<form class="in" id="fEdit" data-id="${b ? b.id : ''}" novalidate>
     <h3>${b ? 'Modifier la bouteille' : 'Ajouter une bouteille'}</h3>
+    ${b ? '' : '<p class="sub">Beaucoup de bouteilles ? <button type="button" class="link" data-act="list">Ajouter une liste à partir de photos</button></p>'}
     <label class="fld"><span>Nom, tel qu'écrit sur l'étiquette</span><input type="text" id="eName" list="known" maxlength="120" required autocomplete="off" value="${esc(v.name)}" placeholder="Chablis Domaine des Tilleuls 2022"></label>
     <div class="two"><div class="fld"><span>Nombre</span>${stepper('eQty', v.qty, 999)}</div>
       <label class="fld" id="eVintW"><span>Millésime</span><input type="text" inputmode="numeric" id="eVint" maxlength="4" value="${v.vintage || ''}" placeholder="Facultatif"></label></div>
@@ -696,7 +706,7 @@ function autofill() {
 function submitEdit(next) {
   const f = $('#fEdit'), id = f.dataset.id, type = radio('eType') || 'autre', vintage = int($('#eVint').value, 1800, 2200);
   let name = $('#eName').value.trim().replace(/\s+/g, ' ');
-  if (vintage) { const cut = name.replace(new RegExp(`\\s*\\b${vintage}\\b`), '').trim(); if (cut) name = cut; }     // le millésime a son propre champ
+  name = cutYear(name, vintage);
   if (!name) { $('#eName').focus(); return toast('Indiquez au moins un nom.'); }
   if ($('#eVint').value.trim() && !vintage) { $('#eVint').focus(); return toast('Le millésime doit être une année, par exemple 2019.'); }
   const old = id && get('bottles', id), place = radio('ePlace'), n = int($('#eQty').value, 1, 999) || 1;
@@ -775,6 +785,7 @@ function deletePlace(id, btn) {
 }
 
 /* ---------- fiches : demander les informations, puis les coller ---------- */
+const blankField = v => !v || (Array.isArray(v) && !v.length);
 const INFO = ['region', 'price', 'food', 'pairing', 'from', 'to', 'temp', 'about'];
 function askText(list) {
   const rows = list.map(b => ({ id: b.id, nom: b.name, ...(b.vintage ? { millesime: b.vintage } : {}), type: kindText(b), ...(b.region ? { origine: b.region } : {}) }));
@@ -815,28 +826,102 @@ function findJson(s) {
       else if (c === '{' || c === '[') depth++;
       else if ((c === '}' || c === ']') && --depth === 0) break;
     }
-    try { const v = JSON.parse(s.slice(a, i + 1)); if (Array.isArray(v) ? v.some(x => x && x.id) : v.fiches) return v; } catch (e) { /* pas un bloc JSON : on cherche plus loin */ }
+    try { const v = JSON.parse(s.slice(a, i + 1)); if (Array.isArray(v) ? v.some(x => x && (x.id || x.name)) : v.fiches || v.bouteilles) return v; } catch (e) { /* pas un bloc JSON : on cherche plus loin */ }
     const next = s.slice(a + 1).search(/[{[]/); a = next < 0 ? -1 : a + 1 + next;
   }
   return null;
 }
 function submitFiches() {
   const data = findJson($('#fText').value); if (!data) return toast('Réponse illisible : collez le bloc JSON en entier.');
+  if (data.bouteilles) { const t = $('#fText').value; close('#dlgFiches'); return openList(t); }      // une liste, pas des fiches
   const list = [].concat(Array.isArray(data) ? data : data.fiches), over = $('#fOver').checked;
-  const empty = v => !v || (Array.isArray(v) && !v.length);
   const hits = list.filter(f => f && get('bottles', String(f.id)));
   if (!hits.length) return toast('Aucune bouteille de la cave ne correspond à cette réponse.');
   const n = new Set(hits.map(f => String(f.id))).size;
-  change(() => { for (const f of hits) { const b = get('bottles', String(f.id)), info = cleanInfo(f); for (const k of INFO) if (!empty(info[k]) && (over || empty(b[k]))) b[k] = info[k]; } },
+  change(() => { for (const f of hits) { const b = get('bottles', String(f.id)), info = cleanInfo(f); for (const k of INFO) if (!blankField(info[k]) && (over || blankField(b[k]))) b[k] = info[k]; } },
     `${n > 1 ? `${n} fiches complétées` : 'Fiche complétée'}${list.length > hits.length ? `, ${list.length - hits.length} non reconnue${list.length - hits.length > 1 ? 's' : ''}` : ''}`);
   close('#dlgFiches');
+}
+
+/* ---------- ajouter une liste ----------
+   Claude lit les photos de bouteilles et rend un bloc JSON ; on le colle ici, on relit, on valide.
+   La page reste seule à connaître le mot de passe. */
+const cutYear = (name, y) => (y && name.replace(new RegExp(`\\s*\\b${y}\\b`), '').trim()) || name;      // le millésime a son propre champ
+function askPhotos() {
+  return `Voici des photos de mes bouteilles. Relève chaque bouteille visible, cherche sa fiche sur le web (producteur, caviste, critique) et réponds par un seul bloc JSON, que je collerai tel quel dans mon site.
+
+Format : {"bouteilles":[{"name":"…","vintage":2019,"type":"bourgogne","color":"blanc","qty":1,"place":"…","region":"…","price":2,"food":["…"],"pairing":"…","from":2026,"to":2032,"temp":"11–13 °C","about":"…","doute":"…"}]}
+
+- name : appellation et domaine ou marque, tels qu'écrits sur l'étiquette, sans le millésime.
+- vintage : l'année, seulement si elle est lisible.
+- type : ${Object.entries(TYPES).map(([k, t]) => `${k} (${t.label})`).join(', ')}.
+- color : rouge, blanc ou rose, pour les vins uniquement.
+- qty : nombre de bouteilles identiques. Ne compte pas deux fois une bouteille présente sur deux photos.
+- place : ${places().map(p => p.name).join(', ')}. Omets-le si je ne l'ai pas précisé.
+- region : appellation ou origine.
+- price : prix public actuel d'une bouteille en France. ${PRICES.slice(1).map((x, i) => `${i + 1} = ${x.toLowerCase()}`).join(', ')}.
+- food : un à quatre mots, uniquement parmi : ${FOODS.join(', ')}.
+- pairing : un ou deux plats précis.
+- from, to : période idéale pour la boire. Omets-les pour les spiritueux et les bouteilles sans millésime.
+- temp : température ou mode de service.
+- about : une ou deux phrases sur le domaine et le style.
+- doute : ce que tu n'as pas pu lire ou dont tu n'es pas sûr. Omets les autres champs incertains plutôt que de les inventer.`;
+}
+const findKey = (map, v, names) => { const n = norm(v); return (n && Object.keys(map).find(k => [k, ...names(map[k])].some(x => norm(x) === n))) || ''; };
+let listed = [];
+function readListed(o) {
+  const vintage = int(o.vintage, 1800, 2200), name = cutYear(str(o.name, 120).replace(/\s+/g, ' '), vintage), g = guess(name) || {};
+  const type = findKey(TYPES, o.type, t => [t.label, t.short]) || g.type || 'autre', twin = g.type === type;
+  const b = cleanBottle({ ...o, id: uid(), name, vintage, type, color: findKey(COLORS, o.color, l => [l]) || (twin ? g.color : ''), region: o.region || (twin && g.region) || '' });
+  const spot = places().find(x => x.id === o.place || norm(x.name) === norm(o.place));
+  return { b, place: spot ? spot.id : '', doute: str(o.doute, 200) };
+}
+function openList(text) {
+  if (!places().length) return openPlace();
+  close('#dlgEdit');
+  open('#dlgList', `<form class="in" id="fList"><h3>Ajouter une liste</h3>
+    <p class="hint">Claude peut lire vos étiquettes. Copiez la demande, envoyez-la-lui avec les photos des bouteilles, puis collez sa réponse ici. Vous relisez la liste avant de l'enregistrer.</p>
+    <div class="setline"><button type="button" data-act="copyphotos">Copier la demande à joindre aux photos</button></div>
+    <label class="fld"><span>Réponse de Claude</span><textarea id="lText" rows="4" placeholder='{"bouteilles":[…]}' spellcheck="false"></textarea></label>
+    <div id="lRows"></div>
+    <div class="foot"><button type="button" data-close>Fermer</button><button class="primary" type="submit" id="lGo" disabled>Ajouter</button></div></form>`);
+  if (text) { $('#lText').value = text; drawList(); }
+}
+function drawList() {
+  const text = $('#lText').value, data = findJson(text), raw = data && (Array.isArray(data) ? data : data.bouteilles), ps = places();
+  listed = (Array.isArray(raw) ? raw : []).filter(o => o && norm(o.name)).map(readListed);
+  const last = localStorage.getItem('cave.last'), home = get('places', last) ? last : ps[0].id, stock = live('bottles');
+  $('#lRows').innerHTML = listed.length ? `<div class="rows picks">${listed.map(({ b, place, doute }, i) => {
+    const had = stock.filter(x => sameRef(x, b)), n = count(had);
+    return `<div class="row pick"><input type="checkbox" id="lOn${i}" checked aria-label="Ajouter ${esc(b.name)}">${bottle(b.type, b.color)}
+      <label for="lOn${i}"><b>${esc(b.name)}</b>${b.vintage ? ` <span class="num">${b.vintage}</span>` : ''}${b.qty > 1 ? ` <span class="num">×&nbsp;${b.qty}</span>` : ''}
+        <span class="meta">${esc([kindText(b), PRICES[b.price], b.food.slice(0, 3).join(', ')].filter(Boolean).join(' · '))}</span>
+        ${doute ? `<span class="warn">À vérifier : ${esc(doute)}</span>` : ''}${n ? `<span class="warn">Déjà en stock : ${pl(n, 'bouteille')} (${esc([...new Set(had.map(x => (get('places', x.place) || { name: 'sans emplacement' }).name))].join(', '))})</span>` : ''}</label>
+      <select id="lAt${i}" aria-label="Emplacement de ${esc(b.name)}">${ps.map(p => `<option value="${p.id}" ${p.id === (place || home) ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>`;
+  }).join('')}</div>` : text.trim() ? `<p class="hint">${data && data.fiches ? 'Cette réponse complète des bouteilles déjà en stock : collez-la dans « Compléter les fiches ».' : 'Aucune bouteille reconnue. Collez le bloc JSON en entier.'}</p>` : '';
+  countList();
+}
+function countList() {
+  const n = listed.reduce((s, x, i) => s + ($('#lOn' + i).checked ? x.b.qty : 0), 0);
+  $('#lGo').disabled = !n; $('#lGo').textContent = n ? `Ajouter ${pl(n, 'bouteille')}` : 'Ajouter';
+}
+function submitList() {
+  const picks = listed.map((x, i) => ({ b: x.b, on: $('#lOn' + i).checked, at: $('#lAt' + i).value })).filter(x => x.on && get('places', x.at));
+  if (!picks.length) return;
+  const n = count(picks.map(x => x.b));
+  change(() => { for (const { b, at } of picks) { const t = put(b, at, b.qty); for (const k of INFO) if (blankField(t[k])) t[k] = b[k]; } }, `${n > 1 ? `${n} bouteilles ajoutées` : 'Bouteille ajoutée'}`);
+  listed = []; close('#dlgList'); close('#dlgSet');
+}
+async function copyText(text, box) {
+  try { await navigator.clipboard.writeText(text); toast('Demande copiée : collez-la dans une conversation avec Claude.'); }
+  catch (e) { box.value = text; box.select(); toast('Copie bloquée par le navigateur : le texte est sélectionné, copiez-le à la main.'); }
 }
 
 /* ---------- réglages ---------- */
 function openSettings() {
   open('#dlgSet', `<div class="in"><h3>Réglages</h3>
     <div class="fld"><span>Emplacements</span><div class="plist">${places().map(p => `<button data-act="editplace" data-id="${p.id}">${PLACE_TYPES[p.type].icon}${esc(p.name)}${ICON.pencil}</button>`).join('')}<button data-act="newplace">${ICON.plus}Nouvel emplacement</button></div></div>
-    <div class="fld"><span>Fiches</span><div class="setline"><button data-act="fiches">Compléter les fiches</button></div></div>
+    <div class="fld"><span>Avec l'aide de Claude</span><div class="setline"><button data-act="list">Ajouter une liste</button><button data-act="fiches">Compléter les fiches</button></div></div>
     <div class="fld"><span>Sauvegarde</span><div class="setline"><button data-act="export">Exporter</button><button data-act="import">Restaurer un fichier</button></div></div>
     <div class="fld"><span>Mot de passe</span><div class="setline"><button data-act="password">Changer le mot de passe</button></div></div>
     <p class="hint">La cave est synchronisée, chiffrée par votre mot de passe : saisissez le même sur un autre appareil pour la retrouver. Sans lui, personne ne peut la lire, et il ne peut pas être récupéré. Un export de temps en temps reste utile ; il est en clair.</p>
@@ -891,7 +976,8 @@ const ACT = {
   aback: id => { const a = get('archive', id), home = get('places', a.b.place) || places()[0]; if (!home) return toast('Créez d\'abord un emplacement.'); change(() => { put(structuredClone(a.b), home.id, a.b.qty); drop('archive', id); }, `De retour en stock : ${home.name}`); },
   adel: id => change(() => drop('archive', id), 'Effacée de l\'archive'),
   seetype: id => { Object.assign(ui, { tab: 'stock', place: '', q: '', food: '', ready: false, fam: 't:' + id }); $('#q').value = ''; render(); scrollTo(0, 0); },
-  copyask: async () => { const t = askText(live('bottles').filter(lacks).sort(byKind)); try { await navigator.clipboard.writeText(t); toast('Demande copiée : collez-la dans une conversation avec Claude.'); } catch (e) { $('#fText').value = t; $('#fText').select(); toast('Copie bloquée par le navigateur : le texte est sélectionné, copiez-le à la main.'); } },
+  copyask: () => copyText(askText(live('bottles').filter(lacks).sort(byKind)), $('#fText')),
+  list: () => openList(), copyphotos: () => copyText(askPhotos(), $('#lText')),
   export: exportFile, import: () => $('#fileImport').click(),
   password: () => { close('#dlgSet'); showLock('change'); },
   lock: () => { forget(); showLock(); },
@@ -901,7 +987,7 @@ const ACT = {
 document.addEventListener('click', e => {
   if (e.target.tagName === 'DIALOG') {                          // clic hors du cadre : fermer, sauf formulaire entamé
     const r = e.target.getBoundingClientRect(), out = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-    if (out && e.target.id !== 'dlgEdit' && e.target.id !== 'dlgFiches') e.target.close(); return;
+    if (out && e.target.id !== 'dlgEdit' && e.target.id !== 'dlgFiches' && e.target.id !== 'dlgList') e.target.close(); return;
   }
   const b = e.target.closest('button'); if (!b) return;
   const d = b.dataset;
@@ -918,10 +1004,13 @@ document.addEventListener('submit', e => {
   else if (f.id === 'fMove') submitMove(f.dataset.id);
   else if (f.id === 'fPlace') submitPlace();
   else if (f.id === 'fFiches') submitFiches();
+  else if (f.id === 'fList') submitList();
 });
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'q') { ui.q = t.value; renderStock(); }
+  else if (t.id === 'lText') drawList();
+  else if (t.id.startsWith('lOn')) countList();
   else if (t.id === 'eName' && !$('#fEdit').dataset.id) autofill();
   else if (t.id === 'eVint') auto.vintage = false;
   else if (t.id === 'eRegion') auto.region = false;
