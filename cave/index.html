@@ -870,7 +870,9 @@ Format : {"bouteilles":[{"name":"…","vintage":2019,"type":"bourgogne","color":
 - doute : ce que tu n'as pas pu lire ou dont tu n'es pas sûr. Omets les autres champs incertains plutôt que de les inventer.`;
 }
 const findKey = (map, v, names) => { const n = norm(v); return (n && Object.keys(map).find(k => [k, ...names(map[k])].some(x => norm(x) === n))) || ''; };
-let listed = [];
+let listed = [], listHome = '';
+// Emplacement des bouteilles dont la liste ne précise rien : celui d'où l'ajout a été lancé, sinon le dernier utilisé.
+const listDefault = () => [listHome, localStorage.getItem('cave.last')].find(id => get('places', id)) || places()[0].id;
 function readListed(o) {
   const vintage = int(o.vintage, 1800, 2200), name = cutYear(str(o.name, 120).replace(/\s+/g, ' '), vintage), g = guess(name) || {};
   const type = findKey(TYPES, o.type, t => [t.label, t.short]) || g.type || 'autre', twin = g.type === type;
@@ -878,10 +880,11 @@ function readListed(o) {
   const spot = places().find(x => x.id === o.place || norm(x.name) === norm(o.place));
   return { b, place: spot ? spot.id : '', doute: str(o.doute, 200) };
 }
-function openList(text) {
+function openList(text, place) {
   if (!places().length) return openPlace();
-  close('#dlgEdit');
+  close('#dlgEdit'); listHome = place || '';
   open('#dlgList', `<form class="in" id="fList"><h3>Ajouter une liste</h3>
+    <p class="sub">Sans emplacement précisé, les bouteilles iront dans : ${esc(get('places', listDefault()).name)}.</p>
     <p class="hint">Claude peut lire vos étiquettes. Copiez la demande, envoyez-la-lui avec les photos des bouteilles, puis collez sa réponse ici. Vous relisez la liste avant de l'enregistrer.</p>
     <div class="setline"><button type="button" data-act="copyphotos">Copier la demande à joindre aux photos</button></div>
     <label class="fld"><span>Réponse de Claude</span><textarea id="lText" rows="4" placeholder='{"bouteilles":[…]}' spellcheck="false"></textarea></label>
@@ -892,7 +895,7 @@ function openList(text) {
 function drawList() {
   const text = $('#lText').value, data = findJson(text), raw = data && (Array.isArray(data) ? data : data.bouteilles), ps = places();
   listed = (Array.isArray(raw) ? raw : []).filter(o => o && norm(o.name)).map(readListed);
-  const last = localStorage.getItem('cave.last'), home = get('places', last) ? last : ps[0].id, stock = live('bottles');
+  const home = listDefault(), stock = live('bottles');
   $('#lRows').innerHTML = listed.length ? `<div class="rows picks">${listed.map(({ b, place, doute }, i) => {
     const had = stock.filter(x => sameRef(x, b)), n = count(had);
     return `<div class="row pick"><input type="checkbox" id="lOn${i}" checked aria-label="Ajouter ${esc(b.name)}">${bottle(b.type, b.color)}
@@ -979,7 +982,7 @@ const ACT = {
   adel: id => change(() => drop('archive', id), 'Effacée de l\'archive'),
   seetype: id => { Object.assign(ui, { tab: 'stock', place: '', q: '', food: '', ready: false, fam: 't:' + id }); $('#q').value = ''; render(); scrollTo(0, 0); },
   copyask: () => copyText(askText(live('bottles').filter(lacks).sort(byKind)), $('#fText')),
-  list: () => openList(), copyphotos: () => copyText(askPhotos(), $('#lText')),
+  list: () => openList('', $('#dlgEdit').open ? radio('ePlace') : ui.place), copyphotos: () => copyText(askPhotos(), $('#lText')),
   export: exportFile, import: () => $('#fileImport').click(),
   password: () => { close('#dlgSet'); showLock('change'); },
   lock: () => { forget(); showLock(); },
