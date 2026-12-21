@@ -515,7 +515,9 @@ addEventListener('storage', e => {                              // même cave ou
 const kindText = b => { const t = TYPES[b.type]; return t.fam === 'vin' ? [t.label, (COLORS[b.color] || '').toLowerCase()].filter(Boolean).join(', ') : t.label; };
 function age(b) {
   const y = new Date().getFullYear();
-  if (!b.from && !b.to) return null;
+  // Un vin sans période de garde (la plupart des champagnes, les vins de l'année) se boit dès maintenant ;
+  // seuls les vins dont la garde commence plus tard sont « à garder ». Les spiritueux n'ont pas de garde.
+  if (!b.from && !b.to) return TYPES[b.type].fam === 'vin' ? { k: 'ready', t: 'Prête à boire (pas de garde indiquée)' } : null;
   if (b.from && y < b.from) return { k: 'wait', t: `À garder jusqu'en ${b.from}` };
   if (b.to && y > b.to) return { k: 'late', t: `À boire sans attendre (idéal jusqu'en ${b.to})` };
   return { k: 'ready', t: b.to ? `À boire d'ici ${b.to}` : 'Prête à boire' };
