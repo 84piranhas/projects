@@ -581,11 +581,11 @@ function render() {
 const levelText = b => b.level ? (b.qty > 1 ? 'dont une ' : '') + LEVELS[b.level] : '';
 const item = b => `<button class="item" data-act="open" data-id="${b.id}" aria-label="${esc([b.name, b.vintage || '', kindText(b), pl(b.qty, 'bouteille'), levelText(b)].filter(Boolean).join(', '))}">
   <span class="stand">${bottle(b.type, b.color).repeat(Math.min(3, b.qty) - 1) + bottle(b.type, b.color, b.level)}</span>${b.qty > 1 ? `<span class="qty num${b.level ? ' aside' : ''}">${b.qty}</span>` : ''}
-  <span class="cap"><span class="nm">${esc(b.name)}</span><span class="vt num${isReady(b) ? ' ready' : ''}">${b.vintage || (b.level ? (b.qty > 1 ? '1 ' : '') + LEVELS[b.level] : TYPES[b.type].fam === 'vin' ? '' : esc(TYPES[b.type].short || TYPES[b.type].label))}</span></span></button>`;
+  <span class="cap"><span class="nm">${esc(b.name)}</span><span class="vt num${isReady(b) ? ' ready' : ''}">${b.vintage || (TYPES[b.type].fam === 'vin' ? '' : esc(TYPES[b.type].short || TYPES[b.type].label))}</span></span></button>`;
 
 const line = b => `<div class="row">${bottle(b.type, b.color, b.level)}
   <button class="main" data-act="open" data-id="${b.id}"><b>${esc(b.name)}</b>${b.vintage ? ` <span class="num">${b.vintage}</span>` : ''}
-    <span class="meta">${esc([b.region && !norm(b.name).includes(norm(b.region)) ? b.region : kindText(b), levelText(b), PRICES[b.price], b.food.slice(0, 3).join(', ')].filter(Boolean).join(' · '))}</span></button>
+    <span class="meta">${esc([b.region && !norm(b.name).includes(norm(b.region)) ? b.region : kindText(b), PRICES[b.price], b.food.slice(0, 3).join(', ')].filter(Boolean).join(' · '))}</span></button>
   <div class="step"><button data-act="out" data-id="${b.id}" aria-label="Sortir une bouteille de ${esc(b.name)}">${ICON.minus}</button><output class="num">${b.qty}</output><button data-act="more" data-id="${b.id}" aria-label="Ajouter une bouteille de ${esc(b.name)}">${ICON.plus}</button></div></div>`;
 
 function renderStock() {
