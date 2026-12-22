@@ -123,7 +123,7 @@ const TYPES = {
     avec: 'Desserts aux fruits, glaces, café',
   },
   eaudevie: {
-    label: 'Eaux-de-vie de fruits', short: 'Eaux-de-vie', fam: 'autre', p: [[4, 6], [4, 42], [4, 55, 8.8, 52, 8.8, 66], [8.8, 117], [8.8, 119, 8, 120, 7.4, 120]], top: 'cork', cap: 0, lab: [78, 26], liq: '#dfe9ea', fill: 50,
+    label: 'Eaux-de-vie de fruits', short: 'Eaux-de-vie', fam: 'autre', p: [[4, 6], [4, 42], [4, 55, 8.8, 52, 8.8, 66], [8.8, 117], [8.8, 119, 8, 120, 7.4, 120]], top: 'cork', cap: 0, lab: [78, 26], liq: '#a9ccd2', fill: 50,
     forme: 'Haute, étroite et transparente.',
     service: '8–12 °C, en petit verre', garde: 'Debout ; ouverte, plusieurs années',
     avec: 'Sorbets, tartes aux fruits, fin de repas',
@@ -175,10 +175,35 @@ function outline(p) {
 }
 for (const t of Object.values(TYPES)) { t.d = outline(t.p); t.w = Math.max(...t.p.map(s => s[s.length - 2])); }
 
+/* ---------- niveau d'une bouteille entamée ----------
+   0 = pleine (rien n'est affiché) ; sinon la part restante, en % du volume. */
+const LEVELS = { 75: 'entamée', 50: 'à moitié', 25: 'au quart' };
+// Les bouteilles qu'on ouvre sans les finir : le réglage leur est proposé d'office.
+const KEEPS = new Set(['doux', 'anis', 'apero', 'whisky', 'rhum', 'gin', 'cognac', 'liqueur', 'eaudevie', 'soft', 'autre']);
+// Hauteur du liquide pour une part du volume : on empile des tranches (surface ~ largeur au carré) depuis le culot.
+function levelY(t, part) {
+  const w = [], end = s => s.slice(-2);
+  for (let i = 1; i < t.p.length; i++) {
+    const [h0, y0] = end(t.p[i - 1]), s = t.p[i];
+    for (let k = 0; k <= 80; k++) {
+      const u = k / 80, v = 1 - u, mix = (a, b, c, d) => v ** 3 * a + 3 * v * v * u * b + 3 * v * u * u * c + u ** 3 * d;
+      const [h, y] = s.length === 2 ? [h0 + (s[0] - h0) * u, y0 + (s[1] - y0) * u] : [mix(h0, s[0], s[2], s[4]), mix(y0, s[1], s[3], s[5])];
+      w[Math.round(y * 2)] = h;
+    }
+  }
+  const from = Math.round((t.fill || Math.max(t.cap, t.p[0][1]) + 4) * 2);
+  let total = 0, sum = 0, last = 0;
+  for (let y = from; y < 240; y++) { w[y] = last = w[y] ?? last; total += last * last; }
+  for (let y = 239; y >= from; y--) { sum += w[y] ** 2; if (sum >= total * part / 100) return y / 2; }
+  return from / 2;
+}
+for (const t of Object.values(TYPES)) t.lv = Object.fromEntries(Object.keys(LEVELS).map(k => [k, levelY(t, +k)]));
+
 const bar = (h, y, height, fill, rx = 0) => `<rect x="${AXIS - h}" y="${y}" width="${2 * h}" height="${height}" rx="${rx}" fill="${fill}"/>`;
 
 // La couleur se lit à la capsule et à l'étiquette ; le verre suit l'usage (foncé en rouge, clair en rosé).
-function bottle(type, color) {
+// Entamée : le liquide baisse, et l'étiquette devient translucide pour laisser voir le niveau.
+function bottle(type, color, level) {
   const t = TYPES[type] || TYPES.autre, key = TYPES[type] ? type : 'autre', wine = t.fam === 'vin';
   const [n, y0] = t.p[0], tint = wine ? `var(--${color || 'neutre'})` : 'var(--neutre)';
   let glass = t.glass || 'var(--verre)', liq = t.liq;
@@ -188,9 +213,12 @@ function bottle(type, color) {
   }
   if (liq) glass = 'var(--verre-nu)';
   let top = '', inside = '';
-  if (liq) inside += `<rect y="${t.fill || t.cap + 4}" width="48" height="122" fill="${liq}"/>`;
+  const ly = level && t.lv[level];
+  if (liq) inside += `<rect y="${ly || t.fill || t.cap + 4}" width="48" height="122" fill="${liq}"/>`;
+  else if (ly) inside += `<rect width="48" height="${ly}" fill="var(--vide)"/>`;
   if (t.cap) inside += `<rect width="48" height="${t.cap}" fill="${tint}"/>`;
   if (t.crest) inside += `<path d="M20.5 ${t.crest - 5}h7v4.5c0 2.6-2 4-3.5 4.8-1.5-.8-3.5-2.2-3.5-4.8z" fill="rgba(255,255,255,.32)"/>`;
+  if (ly) inside += '<g opacity=".38">';
   if (t.lab) {
     const [y, h] = t.lab;
     inside += `<rect y="${y}" width="48" height="${h}" fill="var(--papier)"/><rect y="${y + 2}" width="48" height="2.2" fill="${wine ? tint : liq || glass}"/>`
@@ -198,6 +226,7 @@ function bottle(type, color) {
   }
   if (t.round) inside += `<circle cx="${AXIS}" cy="${t.round}" r="8.6" fill="var(--papier)"/><circle cx="${AXIS}" cy="${t.round}" r="6.2" fill="${liq || '#c9463b'}"/>`
     + (type === 'cidre' ? `<path d="M24 ${t.round - 6}q.5-3.4 3.6-3.6-.4 3.2-3.6 3.6z" fill="#3f7a3c"/>` : `<rect x="15" y="${t.round - 1.6}" width="18" height="3.2" fill="#23231f"/>`);
+  if (ly) inside += `</g><rect y="${ly - .8}" width="48" height="1.6" fill="#fff" opacity=".75"/>`;
   inside += `<rect x="${AXIS - t.w * .76}" width="2.2" height="122" fill="#fff" opacity=".26"/><rect x="${AXIS + t.w * .52}" width="${t.w}" height="122" fill="#000" opacity=".13"/>`;
   switch (t.top) {
     case 'foil': top = `<path d="M17.2 14q-.6-6 6.800-6t6.800 6z" fill="${tint}"/>` + bar(6.9, 19, 3, tint, 1); break;
