@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude : modèles et effort · Direction · 23 décembre 2026</title>
+<link rel="icon" href="../../icon.svg" type="image/svg+xml">
+<link rel="icon" href="../../icon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<meta name="description" content="Claude models in a nutshell — Le rôle de chaque modèle, une règle de décision en quatre étapes et trois messages clés.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#FFFFFF}
+a{color:#1F5FAD}a:hover{color:#123E73}
+.tag{display:inline-block;font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:600;letter-spacing:0.06em;padding:3px 8px;border-radius:3px;vertical-align:middle}
+.t-off{background:#1A1F2B;color:#FFFFFF}
+.t-tie{background:#FFFFFF;color:#1F5FAD;border:1.5px solid #1F5FAD;padding:2px 7px}
+.t-new{background:#1F5FAD;color:#FFFFFF}
+.sec{font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;letter-spacing:0.12em;color:#5A6170;margin:0}
+.mono{font-family:'IBM Plex Mono',monospace}
+.small{font-size:13px;line-height:1.45;color:#4A5160}
+.mcard{border:1px solid #D5D8DF;border-radius:8px;padding:26px;display:flex;flex-direction:column;gap:14px;box-sizing:border-box}
+.role{font-family:'IBM Plex Mono',monospace;font-size:13px;font-weight:600;letter-spacing:0.1em;color:#1F5FAD}
+.kv{display:flex;justify-content:space-between;gap:12px;font-size:15px;border-top:1px solid #ECEEF2;padding-top:9px}
+.kv span:first-child{color:#5A6170}
+.kv span:last-child{font-weight:500;text-align:right;font-family:'IBM Plex Mono',monospace}
+.step{flex:1;background:#F1F2F5;border-radius:8px;padding:22px;display:flex;flex-direction:column;gap:8px}
+.stepn{font-family:'IBM Plex Mono',monospace;font-size:28px;font-weight:600;color:#1F5FAD;line-height:1}
+.msg{display:flex;flex-direction:column;gap:10px;padding:26px;border-top:4px solid #1A1F2B;background:#FFFFFF}
+.big{font-family:'IBM Plex Mono',monospace;font-size:44px;font-weight:600;line-height:1;color:#1A1F2B}
+.chg{display:flex;flex-direction:column;gap:6px;padding:16px 18px;background:#FFFFFF;border-radius:6px}
+</style>
+
+<style>
+.cm-nav{position:sticky;top:0;z-index:10;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:10px 16px;background:#1A1F2B;color:#FFFFFF;font:14px/1.3 'IBM Plex Sans',system-ui,sans-serif}
+.cm-nav a{color:#FFFFFF;text-decoration:none}
+.cm-home{font-weight:700;margin-right:auto;padding:6px 0}
+.cm-home:hover{text-decoration:underline}
+.cm-seg{display:inline-flex;border:1px solid #5A6170;border-radius:6px;overflow:hidden}
+.cm-seg a{padding:6px 12px;min-height:32px;display:inline-flex;align-items:center}
+.cm-seg a[aria-current="page"]{background:#FFFFFF;color:#1A1F2B;font-weight:600}
+.cm-seg a:not([aria-current]):hover{background:#2A303C}
+.cm-nav label{display:inline-flex;align-items:center;gap:8px;color:#C9CDD6}
+.cm-nav select{font:inherit;padding:6px 8px;min-height:32px;border-radius:6px;border:1px solid #5A6170;background:#2A303C;color:#FFFFFF}
+.cm-arch{padding:10px 16px;background:#FBF1E8;color:#5A2A0A;font:14px/1.4 'IBM Plex Sans',system-ui,sans-serif}
+.cm-arch a{color:#9A4312;font-weight:600}
+#cm-poster{width:1600px;margin:0 auto}
+@media print{.cm-nav,.cm-arch{display:none}#cm-poster{zoom:1!important}}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+@media (max-width:899px){
+.cm-nav{position:static;padding:8px 12px;gap:8px 10px;font-size:13px}
+.cm-home{width:100%}
+#cm-poster{width:auto}
+#cm-poster>div{width:auto!important;min-height:0!important;padding:24px 16px 32px!important;gap:36px!important}
+#cm-poster h1{font-size:30px!important}
+#cm-poster h1 br{content:" "}
+#cm-poster header p{font-size:16px!important}
+#cm-poster .sec{font-size:12px}
+#cm-poster .h2{font-size:23px}
+#cm-poster [style*="grid-template-columns"]{grid-template-columns:minmax(0,1fr)!important}
+#cm-poster [style*="170px repeat(5"]{grid-template-columns:96px repeat(5,128px)!important;overflow-x:auto;padding-bottom:8px}
+#cm-poster [style*="grid-template-columns: 130px"]{grid-template-columns:78px 116px 124px 64px!important;overflow-x:auto;font-size:13px!important}
+#cm-poster [style*="grid-template-columns: 150px"]{grid-template-columns:90px minmax(0,1fr) minmax(0,1fr)!important;font-size:13px!important}
+#cm-poster [style*="repeat(5, minmax(0, 1fr)); gap: 0"]>div{border-right:0!important;border-bottom:1px solid #D5D8DF}
+#cm-poster .cell{min-height:0;padding:10px}
+#cm-poster .score{font-size:26px}
+#cm-poster .ctext{font-size:13px}
+#cm-poster .card,#cm-poster .mcard{padding:18px}
+#cm-poster div:has(>.rowlab){flex-wrap:wrap;gap:4px 8px!important}
+#cm-poster .rowlab{width:auto;flex:1 1 auto;font-size:14px}
+#cm-poster .vals{width:auto;font-size:12px;order:2}
+#cm-poster .rowlab:empty,#cm-poster .vals:empty{display:none}
+#cm-poster div:has(>.rowlab)>div{order:3;flex:1 1 100%!important}
+#cm-poster .axl{font-size:10px}
+#cm-poster div:has(>.step){flex-direction:column!important}
+#cm-poster [style*="background: #FBF1E8"]{flex-direction:column!important;gap:6px!important}
+#cm-poster .big{font-size:36px}
+#cm-poster ol{font-size:16px!important}
+#cm-poster p[style*="min-height"]{min-height:0!important}
+}
+</style>
+
+</head>
+<body>
+<nav class="cm-nav" aria-label="Navigation des affiches"><a class="cm-home" href="../../?lang=fr">Claude-models</a><span class="cm-seg" role="group" aria-label="Version"><a href="ingenierie.html">Ingénierie</a><a href="direction.html" aria-current="page">Direction</a></span><span class="cm-seg" role="group" aria-label="Langue"><a href="../../fr/2026-12-23/direction.html" hreflang="fr" lang="fr" aria-current="page">FR</a><a href="../../en/2026-12-23/management.html" hreflang="en" lang="en">EN</a></span><label>Édition <select onchange="location.href=this.value"><option value="../../fr/2026-12-23/direction.html" selected>23 décembre 2026 (actuelle)</option><option value="../../fr/2026-11-23/direction.html">23 novembre 2026</option><option value="../../fr/2026-11-01/direction.html">1ᵉʳ novembre 2026</option></select></label></nav>
+
+<div id="cm-poster">
+<div style="width: 1600px; min-height: 1700px; box-sizing: border-box; padding: 72px 80px 56px; display: flex; flex-direction: column; gap: 52px; font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #1A1F2B; background: #FFFFFF">
+
+<header style="display: flex; flex-direction: column; gap: 18px; border-bottom: 3px solid #1A1F2B; padding-bottom: 32px">
+<p class="sec">SYNTHÈSE · VERSION DIRECTION · ÉTAT AU 23 DÉCEMBRE 2026</p>
+<h1 style="margin: 0; font-size: 60px; line-height: 1.05; font-weight: 700; letter-spacing: -0.02em">Choisir un modèle Claude, et son niveau d'effort</h1>
+<p style="margin: 0; font-size: 20px; line-height: 1.5; color: #2A303C; max-width: 1200px">Quatre modèles, cinq niveaux d'effort (de <span class="mono">low</span> à <span class="mono">max</span>) qui règlent la quantité de réflexion, donc la qualité, le délai et le coût. <span class="tag t-off">OFFICIEL</span> Anthropic · <span class="tag t-tie">TIERS</span> Artificial Analysis, mesures indépendantes.</p>
+</header>
+
+<section style="display: flex; flex-direction: column; gap: 16px; background: #EEF3FA; border-radius: 8px; padding: 24px 28px">
+<p class="sec" style="color: #1F5FAD">CE QUI A CHANGÉ DEPUIS LE 23 NOVEMBRE</p>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px">
+<div class="chg"><span style="font-size: 17px; font-weight: 600">Opus 5.6 et Sonnet 5.6 remplacent les 5.5</span><span class="small">Sortis le 21 décembre, aux mêmes prix. Opus 5.6 prend la tête de l'indice AA (65). <span class="tag t-off">OFFICIEL</span> <span class="tag t-tie">TIERS</span></span></div>
+<div class="chg"><span style="font-size: 17px; font-weight: 600">Le haut de gamme perd son avantage</span><span class="small">Opus 5.6, à son réglage par défaut, égale Fable 5.2 poussé en xhigh (59), pour 1,62 $ par tâche contre 18,26 $. <span class="tag t-tie">TIERS</span></span></div>
+<div class="chg"><span style="font-size: 17px; font-weight: 600">Rétention de 30 jours étendue à Opus</span><span class="small">Elle s'applique désormais à Opus 5.6 comme à Fable 5.2, sauf éligibilité à la rétention zéro. À vérifier avant tout usage de données clients. <span class="tag t-off">OFFICIEL</span></span></div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 20px">
+<p class="sec">QUEL MODÈLE POUR QUOI</p>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px">
+<div class="mcard" style="border: 2px solid #1F5FAD">
+<span class="role">LE DÉFAUT <span class="tag t-new">NOUVEAU</span></span>
+<span style="font-size: 30px; font-weight: 700">Opus 5.6</span>
+<p style="margin: 0; font-size: 16px; line-height: 1.45; min-height: 96px">Recommandé par Anthropic pour la plupart des usages : agents de développement, travail intellectuel long. Rétention de 30 jours, sauf éligibilité.</p>
+<div class="kv"><span>Prix sortie / MTok</span><span>20 $</span></div>
+<div class="kv"><span>Score AA (low → max)</span><span>59 → 65</span></div>
+<div class="kv"><span>Coût par tâche AA</span><span>1,4 → 12 $</span></div>
+</div>
+<div class="mcard">
+<span class="role">LE COMPROMIS <span class="tag t-new">NOUVEAU</span></span>
+<span style="font-size: 30px; font-weight: 700">Sonnet 5.6</span>
+<p style="margin: 0; font-size: 16px; line-height: 1.45; min-height: 96px">Meilleur rapport vitesse / intelligence, à moitié prix d'Opus 5.6 par token. Hors de la liste des modèles à rétention imposée.</p>
+<div class="kv"><span>Prix sortie / MTok</span><span>10 $</span></div>
+<div class="kv"><span>Score AA (low → max)</span><span>46 → 59</span></div>
+<div class="kv"><span>Coût par tâche AA</span><span>0,6 → 8 $</span></div>
+</div>
+<div class="mcard">
+<span class="role">LE VOLUME</span>
+<span style="font-size: 30px; font-weight: 700">Haiku 5.5</span>
+<p style="margin: 0; font-size: 16px; line-height: 1.45; min-height: 96px">Classification, extraction, routage : gros volumes, faible latence.</p>
+<div class="kv"><span>Prix sortie / MTok</span><span>dès 0,50 $</span></div>
+<div class="kv"><span>Score AA (low → max)</span><span>17 → 34</span></div>
+<div class="kv"><span>Coût par tâche AA</span><span>0,2 → 2,3 $</span></div>
+</div>
+<div class="mcard">
+<span class="role">LE RECOURS</span>
+<span style="font-size: 30px; font-weight: 700">Fable 5.2</span>
+<p style="margin: 0; font-size: 16px; line-height: 1.45; min-height: 96px">Raisonnement très exigeant, agents sur plusieurs heures, quand Opus 5.6 ne suffit pas. Rétention de 30 jours, sauf autorisation.</p>
+<div class="kv"><span>Prix sortie / MTok</span><span>40 $</span></div>
+<div class="kv"><span>Score AA (low → max)</span><span>51 → 62</span></div>
+<div class="kv"><span>Coût par tâche AA</span><span>3,7 → 33 $</span></div>
+</div>
+</div>
+<p class="small" style="margin: 0">Score AA : indice Artificial Analysis v5.1 (relevé le 23/12/2026), 9 évaluations à dominante agentique, échelle 0–100. L'indice a changé de base le 18 décembre : scores non comparables avec l'édition de novembre. Coût par tâche : coût moyen mesuré par AA, de low à max, sur ces évaluations longues ; une tâche simple coûte bien moins.</p>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; align-items: center; gap: 14px"><p class="sec">RÈGLE DE DÉCISION</p><span class="tag t-off">OFFICIEL</span></div>
+<div style="display: flex; gap: 16px; align-items: stretch">
+<div class="step"><span class="stepn">1</span><span style="font-size: 18px; font-weight: 600">Démarrer sur Opus 5.6</span><span class="small">Effort par défaut : medium. Vérifier d'abord la rétention de 30 jours.</span></div>
+<div class="step"><span class="stepn">2</span><span style="font-size: 18px; font-weight: 600">Descendre si la qualité tient</span><span class="small">Effort plus bas, ou Sonnet 5.6 / Haiku 5.5, validé sur des évaluations internes.</span></div>
+<div class="step"><span class="stepn">3</span><span style="font-size: 18px; font-weight: 600">Monter l'effort sinon</span><span class="small">high, puis xhigh pour les tâches longues (plus de 30 min).</span></div>
+<div class="step"><span class="stepn">4</span><span style="font-size: 18px; font-weight: 600">Fable 5.2 en dernier</span><span class="small">Si Opus 5.6 à effort élevé reste insuffisant sur vos évaluations.</span></div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 20px">
+<p class="sec">TROIS MESSAGES</p>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px">
+<div class="msg">
+<span class="big">×8</span>
+<span style="font-size: 20px; font-weight: 600; line-height: 1.3">Le réglage maximal coûte cher pour peu de gain.</span>
+<span style="font-size: 15px; line-height: 1.5; color: #2A303C">Sur Opus 5.6, passer de low à max multiplie le coût par tâche par 8 pour 6 points de plus. Mieux vaut changer de modèle que pousser l'effort : pour environ 1,40 $, Opus 5.6 en low (59) dépasse Sonnet 5.6 en high (54). <span class="tag t-tie">TIERS</span></span>
+</div>
+<div class="msg">
+<span class="big">31–59 %</span>
+<span style="font-size: 20px; font-weight: 600; line-height: 1.3">Aucun modèle n'avoue toujours qu'il ne sait pas.</span>
+<span style="font-size: 15px; line-height: 1.5; color: #2A303C">Sans outils, face à une question qu'il ne maîtrise pas, le modèle invente au lieu de s'abstenir dans 31 % des cas (Opus 5.6, contre 50 % pour Opus 5.5), 35 % (Sonnet 5.6), 34 % (Haiku 5.5) et 59 % (Fable 5.2). Ancrer les réponses dans des sources et vérifier ce qui engage. <span class="tag t-tie">TIERS</span></span>
+</div>
+<div class="msg">
+<span class="big">Évals</span>
+<span style="font-size: 20px; font-weight: 600; line-height: 1.3">Les benchmarks orientent, ils ne décident pas.</span>
+<span style="font-size: 15px; line-height: 1.5; color: #2A303C">L'indice AA a baissé d'environ 3 points en décembre sans que les modèles changent, et la 5.6 recule sur certains travaux de bureau. <span class="tag t-tie">TIERS</span> Anthropic demande de retester le niveau d'effort en passant à la 5.6. <span class="tag t-off">OFFICIEL</span></span>
+</div>
+</div>
+</section>
+
+<footer style="border-top: 1px solid #D5D8DF; padding-top: 22px; display: flex; flex-direction: column; gap: 6px">
+<p class="sec">SOURCES</p>
+<p class="small" style="margin: 0">Anthropic : Models overview, Effort, API and data retention (platform.claude.com/docs), annonce Opus 5.6 et Sonnet 5.6, consultés le 23/12/2026. Artificial Analysis : pages modèles (23/12/2026), articles du 21/12 et Intelligence Index v5.1. Coûts de Fable 5.2 (hors max) et d'Opus 5.6 en medium, taux d'hallucination de Fable 5.2 : relayés par emergent.sh. Haiku 5.5 : relevé du 07/11 via suprmind.ai. Détail, définitions et limites : version ingénierie.</p>
+</footer>
+
+</div>
+</div>
+<script>
+(function(){var p=document.getElementById('cm-poster');function fit(){var w=document.documentElement.clientWidth;p.style.zoom=w<900?'':Math.min(1,w/1600);}fit();window.addEventListener('resize',fit);})();
+</script>
+</body>
+</html>

@@ -13,6 +13,7 @@ Every figure is labelled by source: Anthropic (official), Artificial Analysis (t
 
 | Date | Changes |
 |---|---|
+| 2026-12-23 | Opus 5.6 and Sonnet 5.6 replace the 5.5 models; Artificial Analysis Index v5.1; cost per task at each effort level |
 | 2026-11-23 | Fable 5.2 replaces Fable 5.1; Artificial Analysis Index v5.0.1; AA-Omniscience v1.1 |
 | 2026-11-01 | First edition |
 

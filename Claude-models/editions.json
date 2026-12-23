@@ -1,5 +1,26 @@
 [
   {
+    "date": "2026-12-23",
+    "label": {
+      "fr": "23 décembre 2026",
+      "en": "December 23, 2026"
+    },
+    "notes": {
+      "fr": "Opus 5.6 et Sonnet 5.6 remplacent les 5.5 aux mêmes prix ; indice Artificial Analysis v5.1 (scores non comparables avec novembre) ; coût par tâche à chaque niveau d'effort ; rétention de 30 jours étendue à Opus.",
+      "en": "Opus 5.6 and Sonnet 5.6 replace the 5.5 models at the same prices; Artificial Analysis Intelligence Index v5.1 (scores not comparable with November); cost per task at each effort level; 30-day retention extended to Opus."
+    },
+    "pages": {
+      "fr": {
+        "eng": "fr/2026-12-23/ingenierie.html",
+        "mgmt": "fr/2026-12-23/direction.html"
+      },
+      "en": {
+        "eng": "en/2026-12-23/engineering.html",
+        "mgmt": "en/2026-12-23/management.html"
+      }
+    }
+  },
+  {
     "date": "2026-11-23",
     "label": {
       "fr": "23 novembre 2026",

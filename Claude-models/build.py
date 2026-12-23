@@ -23,6 +23,14 @@ SRC = ROOT / "src"
 # Newest first.
 EDITIONS = [
     {
+        "date": "2026-12-23",
+        "label": {"fr": "23 décembre 2026", "en": "December 23, 2026"},
+        "notes": {
+            "fr": "Opus 5.6 et Sonnet 5.6 remplacent les 5.5 aux mêmes prix ; indice Artificial Analysis v5.1 (scores non comparables avec novembre) ; coût par tâche à chaque niveau d'effort ; rétention de 30 jours étendue à Opus.",
+            "en": "Opus 5.6 and Sonnet 5.6 replace the 5.5 models at the same prices; Artificial Analysis Intelligence Index v5.1 (scores not comparable with November); cost per task at each effort level; 30-day retention extended to Opus.",
+        },
+    },
+    {
         "date": "2026-11-23",
         "label": {"fr": "23 novembre 2026", "en": "November 23, 2026"},
         "notes": {
@@ -108,13 +116,13 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 #cm-poster{width:auto}
 #cm-poster>div{width:auto!important;min-height:0!important;padding:24px 16px 32px!important;gap:36px!important}
 #cm-poster h1{font-size:30px!important}
-#cm-poster h1 br{display:none}
+#cm-poster h1 br{content:" "}
 #cm-poster header p{font-size:16px!important}
 #cm-poster .sec{font-size:12px}
 #cm-poster .h2{font-size:23px}
 #cm-poster [style*="grid-template-columns"]{grid-template-columns:minmax(0,1fr)!important}
 #cm-poster [style*="170px repeat(5"]{grid-template-columns:96px repeat(5,128px)!important;overflow-x:auto;padding-bottom:8px}
-#cm-poster [style*="grid-template-columns: 130px"]{grid-template-columns:84px 132px 84px 84px!important;overflow-x:auto;font-size:13px!important}
+#cm-poster [style*="grid-template-columns: 130px"]{grid-template-columns:78px 116px 124px 64px!important;overflow-x:auto;font-size:13px!important}
 #cm-poster [style*="grid-template-columns: 150px"]{grid-template-columns:90px minmax(0,1fr) minmax(0,1fr)!important;font-size:13px!important}
 #cm-poster [style*="repeat(5, minmax(0, 1fr)); gap: 0"]>div{border-right:0!important;border-bottom:1px solid #D5D8DF}
 #cm-poster .cell{min-height:0;padding:10px}
