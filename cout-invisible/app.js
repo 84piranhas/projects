@@ -96,30 +96,38 @@
   function weekParts(a, m, load, D) {
     return [{ v: load, c: 'team', t: T('Demandes', 'Requests') }, { v: a.S, c: 'neutral', t: 'Support' }, { v: Math.max(0, D), c: 'client', t: T('Développement', 'Building') }];
   }
-  function weekBars(a, m) {
-    const max = Math.max(m.K, m.load + a.S, m.load2 + a.S) || 1;
-    const row = (name, load, D) => {
-      const over = D < 0 ? `<em>${T('dépassement de ', 'over by ')}${dur(-D)}</em>` : '';
-      return `<div class="hrow"><div>${name} ${over}</div></div>${stack(weekParts(a, m, load, D).filter(p => p.v > 0), max)}`;
-    };
-    const p = weekParts(a, m, m.load, m.D), p2 = weekParts(a, m, m.load2, m.D2);
-    return row(T('Aujourd’hui : ', 'Today: ') + Texts.reqs(a.L, lang), m.load, m.D) +
-      (a.g > 0 ? row('+' + pct(a.g) + (lang === 'fr' ? ' : ' : ': ') + Texts.reqs(m.L2, lang), m.load2, m.D2) : '') +
-      `<ul class="keys wide">${p.map((x, i) => `<li><i style="background:var(--${x.c})"></i><span>${x.t}</span><b>${dur(x.v)}${a.g > 0 && Math.abs(p2[i].v - x.v) > 1 / 120 ? ' → ' + dur(p2[i].v) : ''}</b></li>`).join('')}</ul>`;
+  // Une semaine en carrés : l'unité s'adapte à la capacité, les carrés à cheval sont partagés.
+  const UNITS = [0.25, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500];
+  const unitFor = max => UNITS.find(u => max / u <= 100) || UNITS[UNITS.length - 1];
+  function squares(a, m, load, D, title, u) {
+    const segs = [[load, 'team'], [a.S, 'neutral'], [Math.max(0, D), 'client']], total = Math.max(m.K, load + a.S);
+    const ends = []; let at = 0; segs.forEach(([v, c]) => { if (v > 1e-9) { ends.push([at, at + v, c]); at += v; } });
+    let c = '';
+    for (let i = 0; i * u < total - 1e-6; i++) {
+      const lo = i * u, hi = lo + u, stops = [];
+      ends.forEach(([s, e, col]) => { const x = Math.max(s, lo), y = Math.min(e, hi); if (y - x > 1e-9) stops.push(`var(--${col}) ${((x - lo) / u * 100).toFixed(1)}% ${((y - lo) / u * 100).toFixed(1)}%`); });
+      const end = Math.min(total, hi); if (end < hi - 1e-9) stops.push(`transparent ${((end - lo) / u * 100).toFixed(1)}% 100%`);
+      c += `<i${lo >= m.K - 1e-9 ? ' class="ov"' : ''} style="background:${stops.length === 1 ? stops[0].split(' ')[0] : `linear-gradient(90deg,${stops.join(',')})`}"></i>`;
+    }
+    const left = dur(load) + T(' de demandes', ' of requests') + (a.S > 0 ? ', ' + dur(a.S) + T(' de support', ' of support') : '');
+    const right = D < -1 / 120 ? `<span class="neg"><b>${dur(-D)}</b> ${T('de trop', 'over capacity')}</span>` : `<span><b>${dur(Math.max(0, D))}</b> ${T('pour développer', 'left to build')}</span>`;
+    return `<div class="wf"><div class="wft">${title}</div><div class="cells" role="img" aria-label="${esc(left + ', ' + (D < 0 ? dur(-D) + T(' de trop', ' over capacity') : dur(D) + T(' pour développer', ' left to build')))}">${c}</div><div class="wfb"><span>${left}</span>${right}</div></div>`;
   }
-  function waffle(a, m, load, D, reqText) {
-    const n = Math.round(m.K), used = Math.round(load);
-    let c = ''; for (let i = 0; i < n; i++) c += `<i${i < used ? ' class="u"' : ''}></i>`;
-    return `<div class="wf"><div class="wft">${reqText}</div><div class="cells" role="img" aria-label="${esc(dur(load) + T(' de demandes, ', ' of requests, ') + dur(D) + T(' pour développer', ' left to build'))}">${c}</div>
-      <div class="wfb"><span>${dur(load)} ${T('de demandes', 'of requests')}</span><span><b>${dur(D)}</b> ${T('pour développer', 'left to build')}</span></div></div>`;
+  function weekSquares(a, m) {
+    const u = unitFor(Math.max(m.K, m.load + a.S, a.g > 0 ? m.load2 + a.S : 0));
+    const wk = T(' par semaine', ' a week'), leg = [['team', T('Demandes', 'Requests')]].concat(a.S > 0 ? [['neutral', 'Support']] : [], [['client', T('Développement', 'Building')]]);
+    const over = m.D < 0 || (a.g > 0 && m.D2 < 0);
+    return `<div class="legend">${leg.map(([c, t]) => `<span><i style="background:var(--${c})"></i>${t}</span>`).join('')}${over ? `<span><i class="ovk"></i>${T('Au-delà de la capacité', 'Beyond capacity')}</span>` : ''}<span>${T('Un carré = ', 'One square = ')}${dur(u)}</span></div>
+      <div class="g2 sq">${squares(a, m, m.load, m.D, T('Aujourd’hui : ', 'Today: ') + Texts.reqs(a.L, lang) + wk, u)}${a.g > 0 ? squares(a, m, m.load2, m.D2, '+' + pct(a.g) + (lang === 'fr' ? '\u00a0: ' : ': ') + Texts.reqs(m.L2, lang) + wk, u) : ''}</div>`;
   }
   function cumBars(a, m) {
-    const mx = via(a, m.X, 5); let o = '';
+    const mx = Math.max(alone(a, 5), 5 * m.X, 1 / 60), wd = v => (v / mx * 100).toFixed(2);
+    let o = ''; // barres : temps passé, sans déduire U
     for (let k = 1; k <= 5; k++) {
-      const c = alone(a, k), v = via(a, m.X, k);
+      const c = alone(a, k), v = k * m.X;
       o += `<div class="cr"><div class="ck">${k} ${T(k > 1 ? 'opérations' : 'opération', k > 1 ? 'operations' : 'operation')}</div><div class="cb">
-        <div><i style="width:${(c / mx * 100).toFixed(2)}%;background:var(--client)"></i><span>${dur(c)}</span></div>
-        <div><i style="width:${(v / mx * 100).toFixed(2)}%;background:var(--team)"></i><span>${dur(v)}</span></div></div></div>`;
+        <div><i style="width:${wd(c)}%;background:var(--client)"></i><span>${dur(c)}</span></div>
+        <div><i style="width:${wd(v)}%;background:var(--team)"></i><span>${dur(v)}</span></div></div></div>`;
     }
     return `<div class="legend"><span><i style="background:var(--client)"></i>${T('Client en autonomie', 'Client alone')}</span><span><i style="background:var(--team)"></i>${T('Passage par l’équipe transversale', 'Through the service team')}</span></div>${o}`;
   }
@@ -233,7 +241,11 @@
     $('#v-advice').innerHTML = t.advice.map(x => `<li>${x}</li>`).join('');
     const put = (id, x) => { $(`#c-${id} h4`).textContent = x.title; $(`#c-${id} p`).textContent = x.text; };
     put('cost', t.cost); $('#c-cost .viz').innerHTML = costBar(a, m);
-    put('week', t.week); $('#c-week .viz').innerHTML = weekBars(a, m);
+    put('week', t.week); $('#c-week .viz').innerHTML = weekSquares(a, m);
+    put('bars', t.bars); $('#c-bars .viz').innerHTML = cumBars(a, m);
+    $('#p-hero').innerHTML = heroBars(a, m);
+    $('#p-bal').innerHTML = t.balances.map(b => `<div class="ruled"><h4>${b.title}</h4><div class="big"><span>${T('Gain du client', 'Client’s gain')}</span><b class="${b.gainTone}">${b.gain}</b></div><div class="big"><span>${T('Bilan de l’entreprise', 'Company’s balance')}</span><b class="${b.balTone}">${b.bal}</b></div><p class="note">${b.note}</p></div>`).join('');
+    $('#p-rule').innerHTML = t.rules.map(x => `<div class="box${x.on ? ' on' : ''}"><h4>${x.title}</h4>${x.text}</div>`).join('');
     const cf = cfgs(a, m);
     CHARTS.forEach(id => {
       put(id, t[id]); const host = $(`#c-${id} .viz`);
@@ -255,7 +267,7 @@
     const a1 = CASES.saturation, m1 = compute(a1), a2 = CASES.repetition, m2 = compute(a2);
     $('#hero-viz').innerHTML = heroBars(a2, m2);
     const per = L => num(L / a1.n, 1) + T(' demande par client et par semaine', ' requests per client per week');
-    $('#k1-viz').innerHTML = waffle(a1, m1, m1.load, m1.D, per(a1.L)) + waffle(a1, m1, m1.load2, m1.D2, per(m1.L2));
+    $('#k1-viz').innerHTML = squares(a1, m1, m1.load, m1.D, per(a1.L), 1) + squares(a1, m1, m1.load2, m1.D2, per(m1.L2), 1);
     $('#k1-cost').innerHTML = costBar(a1, m1);
     $('#k2-viz').innerHTML = cumBars(a2, m2); $('#k2-cost').innerHTML = costBar(a2, m2);
     const wp = weekParts(a2, m2, m2.load, m2.D); $('#k2-week').innerHTML = stack(wp) + keys(wp);

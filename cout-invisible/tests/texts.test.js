@@ -34,6 +34,12 @@ test('dix mille saisies au hasard : pas de valeur cassée, commentaires cohéren
       assert.ok(!/NaN|undefined|\bnull\b|Infinity|\[object/.test(all), all);
       assert.ok(t.advice.length >= 1 && t.advice.length <= 3);
       if (l === 'fr') {
+        for (const [b, bal] of [[t.balances[0], m.first], [t.balances[1], m.next]]) if (b) {
+          if (/entreprise y gagnent/.test(b.note)) assert.ok(bal > 0 && !b.gain.startsWith('−'));
+          if (/entreprise y perd/.test(b.note)) assert.ok(bal < 0);
+        }
+        assert.equal(t.balances.length, m.learns ? 2 : 1); assert.equal(t.rules.length, m.learns ? 2 : 1);
+        if (/lui-même/.test(t.rules[t.rules.length - 1].text)) assert.ok(m.next < 0);
         if (m.D < -1 / 120) assert.match(t.verdict.text, /n’a plus de temps/);
         if (m.pStar !== null && a.L > 0) assert.match(t.share.title, /Au-delà/);
         if (!m.learns) assert.ok(!/fois suivantes|récurrente /.test(t.U.title + t.tT.title));

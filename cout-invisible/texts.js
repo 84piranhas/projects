@@ -96,19 +96,51 @@
       return { title: T('Dépanner fait perdre du temps dès la première demande', 'Helping wastes time from the very first request'), text: at };
     })();
 
-    /* ---- Répétition ---- */
+    /* ---- Répétition : barres de 1 à 5 opérations, puis courbe jusqu'à 10 ---- */
+    o.bars = (() => {
+      const k = m.kStar;
+      const text = k === 1 ? T('Le client fait mieux seul dès la première opération.', 'The client does better alone from the first operation.')
+        : !isFinite(k) ? T('L’autonomie ne devient jamais plus rapide.', 'Doing it alone never becomes faster.')
+        : T(`Le client fait mieux seul à partir de ${n(k, 0)} opérations.`, `The client does better alone from ${n(k, 0)} operations.`);
+      return { title: T('Temps total passé par l’entreprise', 'Total time spent by the company'),
+        text: text + (a.U ? ' ' + T('Cette conclusion tient compte du délai gagné ; les barres ne montrent que le temps passé.', 'This conclusion includes the time gained; the bars show time spent only.') : '') };
+    })();
     o.repeat = (() => {
-      const k = m.kStar, ten = T(`Après dix opérations : ${d(Model.alone(a, 10))} en autonomie, ${d(Model.via(a, m.X, 10))} en passant par l’équipe`, `After ten operations: ${d(Model.alone(a, 10))} on their own, ${d(Model.via(a, m.X, 10))} through the team`) + (a.U ? T(', délai gagné déduit.', ', net of time gained.') : '.');
-      const title = k === 1 ? T('Le client fait mieux seul dès la première opération', 'The client does better alone from the first operation')
-        : !isFinite(k) ? T('L’autonomie ne devient jamais plus rapide', 'Doing it alone never becomes faster')
-        : T(`Le client fait mieux seul à partir de ${n(k, 0)} opérations`, `The client does better alone from ${n(k, 0)} operations`);
-      let forget = '';
-      if (m.learns) {
-        const better = Model.forgetful(a, 10) < Model.via(a, m.X, 10);
-        forget = ' ' + (better ? T('Même en oubliant une fois sur deux, il ferait mieux.', 'Even forgetting every other time, they would do better.')
-          : T('S’il oublie une fois sur deux, il ne fait pas mieux.', 'If they forget every other time, they do no better.'));
-      }
-      return { title, text: ten + forget };
+      const own = Model.alone(a, 10), via = Model.via(a, m.X, 10), gap = via - own;
+      const text = T(`Après dix opérations : ${d(own)} en autonomie, ${d(via)} en passant par l’équipe`, `After ten operations: ${d(own)} on their own, ${d(via)} through the team`) + (a.U ? T(', délai gagné déduit.', ', net of time gained.') : '.');
+      const title = m.learns
+        ? (Model.forgetful(a, 10) < via - EPS ? T('Même en oubliant une fois sur deux, le client fait mieux seul', 'Even forgetting every other time, the client does better alone')
+          : T('S’il oublie une fois sur deux, le client ne fait pas mieux seul', 'If they forget every other time, the client does no better alone'))
+        : Math.abs(gap) < EPS ? T('Les deux solutions prennent autant de temps', 'Both routes take the same time')
+        : gap > 0 ? T(`Dix opérations par l’équipe coûtent ${d(gap)} de plus`, `Ten operations through the team cost ${d(gap)} more`)
+        : T(`Dix opérations par l’équipe font gagner ${d(-gap)}`, `Ten operations through the team save ${d(-gap)}`);
+      return { title, text };
+    })();
+
+    /* ---- Les deux bilans d'une demande ---- */
+    o.balances = (() => {
+      const one = (title, gain, bal) => ({ title, gain: ds(gain), bal: ds(bal), gainTone: gain > EPS ? 'pos' : gain < -EPS ? 'neg' : '', balTone: Math.abs(bal) <= m.tol ? '' : bal > 0 ? 'pos' : 'neg',
+        note: Math.abs(bal) <= m.tol ? T('Pour l’entreprise, un écart trop faible pour conclure.', 'For the company, a gap too small to call.')
+          : bal > 0 ? T('Le client et l’entreprise y gagnent.', 'Client and company both gain.')
+          : gain > EPS ? T('Le client y gagne, l’entreprise y perd.', 'The client gains, the company loses.')
+          : gain < -EPS ? T('Le client et l’entreprise y perdent.', 'Client and company both lose.')
+          : T('Le client n’y gagne rien, l’entreprise y perd.', 'The client gains nothing, the company loses.') });
+      return m.learns ? [one(T('Première fois', 'First time'), m.gainFirst, m.first), one(T('Fois suivantes, si le client avait appris', 'Next times, had the client learned'), m.gainNext, m.next)]
+        : [one(T('Chaque demande', 'Every request'), m.gainFirst, m.first)];
+    })();
+
+    /* ---- La règle qui en découle ---- */
+    o.rules = (() => {
+      const busy = m.D <= 0 ? ' ' + T('Mais elle n’en a pas le temps aujourd’hui.', 'But it has no time for it today.') : '';
+      const once = m.first >= -m.tol
+        ? T('L’équipe transversale peut dépanner le client, avec un ticket et des droits temporaires.', 'The service team can help the client out, with a ticket and temporary access rights.') + busy
+        : T(`Le client la fait lui-même, sauf si le délai gagné vaut plus de ${d(m.at.U)}.`, `The client does it themselves, unless the time gained is worth more than ${d(m.at.U)}.`);
+      const again = m.next < -m.tol
+        ? T('Le client la fait lui-même, sous sa propre identité. L’équipe lui fournit un modèle prêt à l’emploi.', 'The client does it themselves, under their own identity. The team provides a ready-made template.')
+        : neutralNext ? T('Les deux solutions se valent en temps. La traçabilité et la charge de l’équipe peuvent départager.', 'Both routes take about the same time. The audit trail and the team’s workload can decide.')
+        : T(`L’équipe transversale peut la prendre en charge : l’entreprise y gagne ${d(m.next)} par demande.`, `The service team can take it on: the company gains ${d(m.next)} per request.`) + busy;
+      return m.learns ? [{ title: T('Opération unique', 'One-off operation'), text: once }, { title: T('Opération récurrente', 'Recurring operation'), text: again, on: true }]
+        : [{ title: T('Votre opération', 'Your operation'), text: m.first < -m.tol ? once : again, on: true }];
     })();
 
     /* ---- tC ---- */
@@ -178,7 +210,7 @@
       if (m.D <= 0) r.push(T('<b>Rendre du temps à l’équipe.</b> La capacité est dépassée : réservez un temps de développement et arbitrez les demandes au-delà.', '<b>Give the team time back.</b> Capacity is exceeded: ring-fence build time and arbitrate requests beyond it.'));
       if (m.next < -m.tol && m.learns) r.push(T(`<b>Aider le client à faire lui-même.</b> Un modèle prêt à l’emploi réduit les ${d(a.tC1)} de la première fois, qui l’incitent à demander.`, `<b>Help the client do it themselves.</b> A ready-made template cuts the ${d(a.tC1)} of the first time, which is what drives them to ask.`));
       if (m.next < -m.tol && !m.learns) r.push(T('<b>Rendre l’opération plus simple pour le client.</b> Il y gagne à demander et n’apprend pas : améliorez l’outil, l’exemple ou la documentation.', '<b>Make the operation easier for the client.</b> Asking pays off for them and they do not learn: improve the tool, the example or the documentation.'));
-      if (a.S > m.load && a.S > 0) r.push(T(`<b>Regarder le support d’abord.</b> Il prend ${d(a.S)} par semaine, contre ${d(m.load)} pour les demandes.`, `<b>Look at support first.</b> It takes ${d(a.S)} a week, against ${d(m.load)} for requests.`));
+      if (a.S > m.load && a.S > 0) r.push(T(`<b>Examiner le support.</b> Il prend ${d(a.S)} par semaine, contre ${d(m.load)} pour les demandes.`, `<b>Look at support.</b> It takes ${d(a.S)} a week, against ${d(m.load)} for requests.`));
       if (m.per > 0 && a.s >= a.tT && a.s > 0) r.push(T('<b>Réduire les interruptions.</b> Elles coûtent au moins autant que le travail lui-même : une permanence tournante les regroupe.', '<b>Cut interruptions.</b> They cost at least as much as the work itself: a rotating duty slot groups them.'));
       if (m.learns && m.pStar !== null) r.push(T(`<b>Mesurer la part de demandes récurrentes.</b> C’est elle qui décide : la bascule est à ${P(m.pStar)}.`, `<b>Measure the share of recurring requests.</b> It decides the outcome: the threshold is ${P(m.pStar)}.`));
       if (!r.length) r.push(m.next >= -m.tol
