@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le coût invisible des sollicitations</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="description" content="Quand un client fait faire son travail par une équipe transversale, qui paie ? Deux cas chiffrés et un simulateur à remplir avec vos données.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap">
+<style>
+:root{--bg:#fff;--alt:#f3f5fa;--ink:#14171f;--muted:#4a5162;--rule:#d5d9e3;--navy:#10245c;--client:#1f4fd8;--team:#e8660c;--team2:#f28f47;--team3:#f7b684;--team4:#fbd5b8;--neutral:#8a93a8;--soft1:#c3c9d8;--soft2:#9aa3b8;--neg:#b8430a;--pos:#1f4fd8;--zone:#fff1e6;--tint:#eef2ff;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#10131b;--alt:#181c27;--ink:#e9ecf4;--muted:#a9b1c3;--rule:#313849;--navy:#0c1b47;--client:#6f95ff;--team:#f07f2e;--team2:#c9682a;--team3:#9a5529;--team4:#6e4228;--neutral:#8791a8;--soft1:#49526a;--soft2:#6c7690;--neg:#ff9a5c;--pos:#8fb0ff;--zone:#2c2119;--tint:#1a2342;color-scheme:dark}}
+*{box-sizing:border-box;min-width:0}
+html{--bar:54px;scroll-padding-top:var(--bar)}
+html[lang="fr"] .en,html[lang="en"] .fr{display:none}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.in{max-width:1180px;margin:0 auto;padding-inline:max(18px,env(safe-area-inset-left))}
+section{padding-block:clamp(40px,6vw,76px)}
+.alt{background:var(--alt)}
+h1,h2,h3,h4{line-height:1.12;margin:0;letter-spacing:-.012em;text-wrap:balance}
+h1{font-size:clamp(36px,6.4vw,64px);font-weight:800;letter-spacing:-.022em}
+h2{font-size:clamp(28px,4vw,42px);font-weight:800}
+h3{font-size:22px;font-weight:700}
+h4{font-size:19px;font-weight:700}
+p{margin:0;max-width:72ch}
+code{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:.9em}
+a{color:var(--client)}
+.stackv{display:flex;flex-direction:column;gap:18px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px 56px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.note{color:var(--muted);font-size:16px}
+/* en-tête */
+.topband,.hero{background:var(--navy);color:#fff}
+.hero{padding-block:clamp(26px,4vw,48px) clamp(40px,5vw,64px)}
+.topband a{color:#dbe4ff}
+.menu{position:sticky;top:0;z-index:6;background:var(--navy);border-bottom:1px solid #43548f}
+.menu .in{display:flex;align-items:center;gap:clamp(14px,2.6vw,32px);height:var(--bar);overflow-x:auto;scrollbar-width:none}
+.menu a{flex:none;color:#dbe4ff;text-decoration:none;font-size:16px;font-weight:600;line-height:44px;white-space:nowrap;border-bottom:3px solid transparent}
+.menu a:hover,.menu a[aria-current]{color:#fff;border-bottom-color:#ff8a33}
+.menu a.cta{background:#ff8a33;color:#14171f;border:0;border-radius:6px;line-height:38px;padding:0 14px}
+.menu a.cta:hover,.menu a.cta[aria-current]{background:#fff}
+.menu i{font-style:normal}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-block:14px 8px;font-size:16px}
+.top a{text-decoration:none;padding-block:10px}.top a:hover{text-decoration:underline}
+.lang{display:inline-flex;border:1px solid #7f92cc;border-radius:6px;overflow:hidden}
+.lang button{font:inherit;font-size:15px;font-weight:600;padding:0 16px;min-height:44px;border:0;background:transparent;color:#dbe4ff;cursor:pointer}
+.lang button[aria-pressed=true]{background:#fff;color:#10245c}
+.hero .lead{font-size:clamp(18px,2vw,21px);color:#dbe4ff;margin-top:20px;max-width:64ch}
+#hero-viz{margin-top:36px;--client:#fff;--team:#ff8a33;--team2:#ffa866;--team3:#ffc798;--team4:#ffe0c7}
+#hero-viz .hrow{font-size:19px}#hero-viz .hrow b{font-size:34px;line-height:1.1}
+#hero-viz .stack{height:44px;margin-bottom:20px}
+.go{margin-top:30px}
+.go .btn{display:inline-flex;align-items:center;text-decoration:none;background:#ff8a33;border-color:#ff8a33;color:#14171f}.go .btn:hover{background:#fff;border-color:#fff;color:#14171f}
+.go .btn.ghost{background:transparent;border-color:#7f92cc;color:#fff}.go .btn.ghost:hover{background:#fff;color:#14171f}
+/* barres */
+.hrow{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin-bottom:6px;font-weight:600}
+.hrow em{font-style:normal;color:var(--neg);margin-left:8px}
+.stack{display:flex;gap:2px;height:36px;margin-bottom:14px}
+.keys{list-style:none;margin:0;padding:0}
+.keys li{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:5px 0;border-top:1px solid var(--rule);font-size:16px}
+.keys li:first-child{border-top:0}
+.keys i,.legend i,.tip i{width:12px;height:12px;border-radius:2px;display:inline-block;flex:none}
+.legend{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:15px;margin-bottom:6px}
+.legend span,.tip span{display:flex;align-items:center;gap:7px}
+.cr{display:grid;grid-template-columns:104px minmax(0,1fr);gap:12px;align-items:center;margin-top:12px;font-size:16px}
+.cb{padding-right:86px}
+.cb div{position:relative;height:22px;margin-block:2px}
+.cb i{display:block;height:100%}.cb div{display:flex;align-items:center;gap:8px}
+.cb i{flex:none}.cb span{white-space:nowrap;font-weight:700;font-size:15px}
+.wft{font-weight:600;margin-bottom:10px}
+.cells{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:3px}
+.cells i{aspect-ratio:1;border-radius:2px;background:var(--client)}.cells i.u{background:var(--team)}
+.wfb{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px 16px;margin-top:10px;font-weight:600}
+.wfb b{font-size:36px;font-weight:800;line-height:1.1}
+.tag{display:inline-block;font-size:15px;font-weight:600;padding:3px 10px;border-radius:4px;background:var(--tint);color:var(--ink)}
+.big{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:8px 0}
+.big b{flex:none;font-size:30px;font-weight:800;line-height:1.1;white-space:nowrap}
+.neg{color:var(--neg)}.pos{color:var(--pos)}
+.ruled{border-top:3px solid var(--ink);padding-top:14px}
+.box{background:var(--alt);padding:20px}.alt .box{background:var(--bg)}
+.box h3{margin-bottom:8px}
+.box.on{background:#1f4fd8;color:#fff}
+/* boutons */
+.btn{font:inherit;font-weight:600;font-size:16px;min-height:46px;padding:10px 18px;border-radius:6px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+.btn:hover{background:var(--ink);color:var(--bg)}
+.btn.main{background:#1f4fd8;border-color:#1f4fd8;color:#fff}.btn.main:hover{background:#173ca6}
+.btns{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+:focus-visible{outline:3px solid var(--team);outline-offset:2px}
+/* simulateur */
+#strip{position:sticky;top:var(--bar);z-index:5;background:var(--bg);display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:4px 24px;padding:12px 0;border-bottom:3px solid var(--ink);margin-top:22px}
+.kpi{display:flex;flex-direction:column}
+.kpi span{font-size:15px;color:var(--muted)}
+.kpi b{font-size:clamp(20px,2.6vw,28px);line-height:1.15;font-weight:800;white-space:nowrap}
+.kpi.neg b{color:var(--neg)}.kpi.pos b{color:var(--pos)}
+.lay{display:grid;grid-template-columns:330px minmax(0,1fr);gap:48px;margin-top:26px;align-items:start}
+#panel{position:sticky;top:calc(var(--bar) + 96px);max-height:calc(100vh - var(--bar) - 112px);overflow-y:auto;padding-right:14px;scrollbar-width:thin}
+fieldset{border:0;margin:0 0 24px;padding:0}
+legend{font-weight:800;font-size:19px;padding:0 0 6px}
+.fld{padding:11px 0;border-top:1px solid var(--rule);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}
+.fld label{font-size:16px;line-height:1.3;font-weight:500}
+.num{display:flex;align-items:center;gap:6px;font-size:15px}
+.num span{width:26px;color:var(--muted)}
+.num input{font:inherit;font-size:16px;width:76px;min-height:40px;padding:4px 8px;text-align:right;border:1px solid var(--neutral);border-radius:5px;background:var(--bg);color:var(--ink)}
+.num input[aria-invalid]{border:2px solid var(--neg)}
+.fld input[type=range]{grid-column:1/-1;width:100%;height:28px;margin:0;accent-color:var(--client);cursor:pointer}
+.hint{grid-column:1/-1;display:flex;justify-content:space-between;gap:12px;font-size:15px;line-height:1.35;color:var(--muted)}
+.hint output{flex:none;white-space:nowrap}
+#verdict{background:var(--tint);padding:24px}
+#verdict h3{font-size:clamp(23px,2.7vw,30px);font-weight:800;margin-bottom:10px}
+#verdict ul{margin:14px 0 0;padding-left:20px}#verdict li{margin-top:6px}
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px 40px;margin-top:34px}
+.wide2{grid-column:1/-1}
+.ch{display:flex;flex-direction:column}
+.ch p{font-size:16px;color:var(--muted);margin:8px 0 14px}
+.ch .viz{margin-top:auto}
+.plot{position:relative;touch-action:pan-y}
+.plot svg{display:block;font-family:Archivo,system-ui,sans-serif;font-size:14px;overflow:visible}
+.grid{stroke:var(--rule)}.zero{stroke:var(--neutral);stroke-width:1.5}
+.tk{fill:var(--muted)}.lb{fill:var(--ink);font-weight:700}
+.ref{stroke:var(--ink);stroke-width:1.5;stroke-dasharray:4 4}.cross{stroke:var(--ink)}
+.band-z{fill:var(--zone)}.pt{stroke:var(--bg);stroke-width:2}
+.tip{position:absolute;top:26px;pointer-events:none;background:var(--ink);color:var(--bg);font-size:14px;line-height:1.45;padding:8px 11px;border-radius:5px;max-width:260px}
+.none{border:1px dashed var(--neutral);padding:28px 18px;color:var(--muted);font-size:16px}
+#th{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px 24px;margin-top:16px}
+#th div{border-top:2px solid var(--ink);padding-top:9px;font-size:15px;line-height:1.45}
+#warn{border:2px solid var(--neg);padding:12px 16px;margin-top:18px;font-size:16px}
+#toast{font-size:16px;color:var(--muted)}
+dl{margin:0;display:grid;grid-template-columns:76px minmax(0,1fr);gap:6px 12px;font-size:16px}
+dt{font-family:'JetBrains Mono',monospace;font-weight:700}dd{margin:0}
+.fx{background:var(--bg);padding:16px 18px;font-family:'JetBrains Mono',monospace;font-weight:700;font-size:16px;line-height:1.8;overflow-x:auto;white-space:nowrap}
+.list{margin:0;padding:0;list-style:none}.list li{padding:9px 0;border-top:1px solid var(--rule);display:flex;justify-content:space-between;gap:16px}
+.list code{flex:none;white-space:nowrap}
+footer{padding-block:28px 40px;font-size:15px;color:var(--muted)}
+[hidden]{display:none!important}
+@media (max-width:960px){.lay{grid-template-columns:minmax(0,1fr)}#panel{position:static;max-height:none;padding:0}}
+@media (max-width:820px){.g2,.g3,.charts{grid-template-columns:minmax(0,1fr)}#th{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.menu i{display:none}.menu a{font-size:15px}.menu .in{gap:15px}.menu a.cta{padding:0 11px}}
+@media (max-width:520px){#strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;padding:8px 0}.kpi{flex-direction:row;justify-content:space-between;align-items:baseline;gap:6px;flex-wrap:wrap}.kpi span{font-size:13px}.kpi b{font-size:17px}.cr{grid-template-columns:minmax(0,1fr);gap:2px}#verdict,.box{padding:18px}#hero-viz .hrow{font-size:17px}#hero-viz .hrow b{font-size:27px}}
+@media print{.topband,.menu,.btns,#panel,#toast{display:none}#strip{position:static}.lay{display:block}}
+</style>
+</head>
+<body>
+
+<div class="topband"><div class="in top">
+  <a href="../">← 84piranhas · <span class="fr" lang="fr">projets</span><span class="en" lang="en">projects</span></a>
+  <div class="lang" role="group" aria-label="Langue / Language">
+    <button type="button" data-lang="fr" aria-pressed="true">FR</button>
+    <button type="button" data-lang="en" aria-pressed="false">EN</button>
+  </div>
+</div></div>
+
+<nav class="menu" id="menu" aria-label="Menu"><div class="in">
+  <a href="#cas-1"><span class="fr" lang="fr">Cas 1<i> : saturation</i></span><span class="en" lang="en">Case 1<i>: saturation</i></span></a>
+  <a href="#cas-2"><span class="fr" lang="fr">Cas 2<i> : répétition</i></span><span class="en" lang="en">Case 2<i>: repetition</i></span></a>
+  <a href="#votre-cas" class="cta"><span class="fr" lang="fr">Votre cas</span><span class="en" lang="en">Your case</span></a>
+  <a href="#agir"><span class="fr" lang="fr">Que faire</span><span class="en" lang="en">What to do</span></a>
+  <a href="#modele"><span class="fr" lang="fr">Modèle</span><span class="en" lang="en">Model</span></a>
+</div></nav>
+
+<header class="hero"><div class="in">
+  <h1><span class="fr" lang="fr">Le coût invisible des sollicitations</span><span class="en" lang="en">The hidden cost of asking</span></h1>
+  <p class="lead fr" lang="fr">Une équipe transversale fournit un service que ses clients peuvent utiliser seuls. Pourtant, un client lui confie parfois un travail qui relève de sa propre responsabilité. Pour lui, le choix est rationnel : il ne voit qu’une partie du coût.</p>
+  <p class="lead en" lang="en">A shared-service team runs a service its clients can use on their own. Yet a client sometimes hands it work that is the client’s own responsibility. For the client the choice is rational: it sees only part of the cost.</p>
+  <div id="hero-viz"></div>
+  <div class="btns go">
+    <a class="btn" href="#votre-cas"><span class="fr" lang="fr">Calculer votre cas</span><span class="en" lang="en">Work out your case</span></a>
+    <a class="btn ghost" href="#cas-1"><span class="fr" lang="fr">Voir les deux exemples</span><span class="en" lang="en">See the two examples</span></a>
+  </div>
+</div></header>
+
+<main>
+<section id="cas-1"><div class="in stackv">
+  <div><span class="tag"><span class="fr" lang="fr">Cas 1 · Exemple fictif</span><span class="en" lang="en">Case 1 · Fictional example</span></span></div>
+  <h2><span class="fr" lang="fr">40 % de demandes en plus, 72 % de développement en moins</span><span class="en" lang="en">40% more requests, 72% less time to build</span></h2>
+  <p class="fr" lang="fr">Cinq personnes consacrent 40 % de leur temps au service, pour 30 clients. Chaque demande leur prend 3 h, interruption comprise. Un carré représente une heure de l’équipe transversale sur une semaine.</p>
+  <p class="en" lang="en">Five people spend 40% of their time on the service, for 30 clients. Each request takes them 3 h, interruption included. One square is one hour of the service team’s week.</p>
+  <div class="g2" id="k1-viz" style="margin-top:10px"></div>
+  <p class="fr" lang="fr">Chaque client ne consomme pourtant qu’environ 2 h par semaine. Aucun n’abuse : c’est la somme qui bloque l’équipe.</p>
+  <p class="en" lang="en">Yet each client uses only about 2 h a week. None of them is abusing the service: it is the sum that blocks the team.</p>
+  <div class="g2" style="margin-top:14px">
+    <div class="ruled"><h3><span class="fr" lang="fr">La même demande, deux bilans opposés</span><span class="en" lang="en">One request, two opposite balances</span></h3>
+      <div class="big"><span><span class="fr" lang="fr">Pour le client, qui évite 2 h de travail</span><span class="en" lang="en">For the client, who avoids 2 h of work</span></span><b class="pos fr" lang="fr">+1 h 30</b><b class="pos en" lang="en">+1 h 30 min</b></div>
+      <div class="big"><span><span class="fr" lang="fr">Pour l’entreprise</span><span class="en" lang="en">For the company</span></span><b class="neg fr" lang="fr">−1 h 30</b><b class="neg en" lang="en">−1 h 30 min</b></div>
+      <p class="note fr" lang="fr">Une vraie urgence change le résultat : si le client évite 4 h et que le délai gagné en vaut 10, l’entreprise gagne 10 h 30.</p>
+      <p class="note en" lang="en">A real emergency changes the result: if the client avoids 4 h and the time gained is worth 10, the company gains 10 h 30 min.</p></div>
+    <div class="ruled"><h3 style="margin-bottom:12px"><span class="fr" lang="fr">Ce que coûte une demande</span><span class="en" lang="en">What one request costs</span></h3><div id="k1-cost"></div></div>
+  </div>
+  <div class="btns"><button type="button" class="btn" data-case="saturation" data-go><span class="fr" lang="fr">Modifier les valeurs du cas 1</span><span class="en" lang="en">Change case 1 values</span></button></div>
+</div></section>
+
+<section id="cas-2" class="alt"><div class="in stackv">
+  <div><span class="tag"><span class="fr" lang="fr">Cas 2 · Durées estimées, non mesurées</span><span class="en" lang="en">Case 2 · Estimated durations, not measured</span></span></div>
+  <h2><span class="fr" lang="fr">Dépanner une fois est neutre, recommencer coûte 2 h 08 par demande</span><span class="en" lang="en">Helping once is neutral, helping again costs 2 h 08 min per request</span></h2>
+  <p class="fr" lang="fr">L’opération : modifier une propriété sur quelques milliers d’objets, par l’API. Elle relève du client. L’équipe transversale connaît l’API par cœur, mais doit vérifier des objets qui ne sont pas les siens. Le client met 3 h la première fois, puis 30 min ; un passage par l’équipe coûte 2 h 38 à chaque fois.</p>
+  <p class="en" lang="en">The operation: changing one property on a few thousand objects through the API. It is the client’s responsibility. The service team knows the API by heart but has to check objects that are not its own. The client takes 3 h the first time, then 30 min; going through the team costs 2 h 38 min every time.</p>
+  <div class="g2" style="margin-top:10px">
+    <div><h3 style="margin-bottom:12px"><span class="fr" lang="fr">Temps total passé par l’entreprise</span><span class="en" lang="en">Total time spent by the company</span></h3><div id="k2-viz"></div></div>
+    <div class="stackv">
+      <div><h3 style="margin-bottom:12px"><span class="fr" lang="fr">Le client voit 30 min, l’entreprise en paie 158</span><span class="en" lang="en">The client sees 30 min, the company pays 158</span></h3><div id="k2-cost"></div></div>
+    </div>
+  </div>
+  <div class="g2" style="margin-top:14px">
+    <div class="ruled"><h3><span class="fr" lang="fr">Première fois</span><span class="en" lang="en">First time</span></h3>
+      <div class="big"><span><span class="fr" lang="fr">Gain du client</span><span class="en" lang="en">Client’s gain</span></span><b class="pos fr" lang="fr">+2 h 30</b><b class="pos en" lang="en">+2 h 30 min</b></div>
+      <div class="big"><span><span class="fr" lang="fr">Bilan de l’entreprise</span><span class="en" lang="en">Company’s balance</span></span><b>+22 min</b></div>
+      <p class="note fr" lang="fr">Un écart inférieur à l’incertitude des estimations.</p><p class="note en" lang="en">A gap smaller than the uncertainty of the estimates.</p></div>
+    <div class="ruled"><h3><span class="fr" lang="fr">Fois suivantes, si le client avait appris</span><span class="en" lang="en">Next times, had the client learned</span></h3>
+      <div class="big"><span><span class="fr" lang="fr">Gain du client</span><span class="en" lang="en">Client’s gain</span></span><b>0</b></div>
+      <div class="big"><span><span class="fr" lang="fr">Bilan de l’entreprise</span><span class="en" lang="en">Company’s balance</span></span><b class="neg fr" lang="fr">−2 h 08</b><b class="neg en" lang="en">−2 h 08 min</b></div>
+      <p class="note fr" lang="fr">Demander lui prend autant de temps que faire : rien ne l’incite à apprendre.</p><p class="note en" lang="en">Asking takes as long as doing: nothing encourages the client to learn.</p></div>
+  </div>
+  <div class="g2" style="margin-top:14px">
+    <div><h3 style="margin-bottom:12px"><span class="fr" lang="fr">L’équipe n’est pas saturée par ces demandes</span><span class="en" lang="en">These requests do not saturate the team</span></h3><div id="k2-week"></div></div>
+    <p class="fr" lang="fr">L’enjeu n’est pas la charge, mais la répétition. Avec 5 demandes par semaine, toutes récurrentes, l’entreprise perd <b>10 h 40 par semaine</b>. La perte commence dès qu’environ <b>15 %</b> des demandes sont récurrentes.</p>
+    <p class="en" lang="en">Workload is not the issue, repetition is. With 5 requests a week, all of them recurring, the company loses <b>10 h 40 min a week</b>. The loss starts once about <b>15%</b> of requests are recurring.</p>
+  </div>
+  <h3 style="margin-top:14px"><span class="fr" lang="fr">La règle qui en découle</span><span class="en" lang="en">The rule that follows</span></h3>
+  <div class="g3">
+    <div class="box"><h3><span class="fr" lang="fr">Opération unique</span><span class="en" lang="en">One-off operation</span></h3><span class="fr" lang="fr">L’équipe transversale peut dépanner le client, avec un ticket et des droits temporaires.</span><span class="en" lang="en">The service team can help the client out, with a ticket and temporary access rights.</span></div>
+    <div class="box on"><h3><span class="fr" lang="fr">Opération récurrente</span><span class="en" lang="en">Recurring operation</span></h3><span class="fr" lang="fr">L’équipe fournit un modèle de JSON. Le client l’exécute sous sa propre identité : l’audit reste exact.</span><span class="en" lang="en">The team provides a JSON template. The client runs it under its own identity, so the audit trail stays accurate.</span></div>
+    <div class="box"><h3 class="neg"><span class="fr" lang="fr">Modification en base</span><span class="en" lang="en">Direct database change</span></h3><span class="fr" lang="fr">Exclue : elle contourne la trace applicative.</span><span class="en" lang="en">Ruled out: it bypasses the application’s audit trail.</span></div>
+  </div>
+  <div class="btns"><button type="button" class="btn" data-case="repetition" data-go><span class="fr" lang="fr">Modifier les valeurs du cas 2</span><span class="en" lang="en">Change case 2 values</span></button></div>
+</div></section>
+
+<section id="votre-cas"><div class="in">
+  <div class="stackv">
+    <h2><span class="fr" lang="fr">Votre cas : saisissez vos données</span><span class="en" lang="en">Your case: enter your own data</span></h2>
+    <p class="fr" lang="fr">Changez une valeur : les graphiques et leurs commentaires se recalculent. Un bilan positif signifie que passer par l’équipe transversale fait gagner du temps à l’entreprise. Vos valeurs restent dans votre navigateur.</p>
+    <p class="en" lang="en">Change a value: the charts and their comments update. A positive balance means that going through the service team saves the company time. Your values stay in your browser.</p>
+    <div class="btns">
+      <button type="button" class="btn" data-case="saturation"><span class="fr" lang="fr">Partir du cas 1</span><span class="en" lang="en">Start from case 1</span></button>
+      <button type="button" class="btn" data-case="repetition"><span class="fr" lang="fr">Partir du cas 2</span><span class="en" lang="en">Start from case 2</span></button>
+      <button type="button" class="btn main" id="copy"><span class="fr" lang="fr">Copier le lien avec mes valeurs</span><span class="en" lang="en">Copy a link with my values</span></button>
+      <span id="toast" role="status"></span>
+    </div>
+  </div>
+  <div id="strip"></div>
+  <div class="lay">
+    <form id="panel" autocomplete="off" onsubmit="return false"><div id="fields"></div></form>
+    <div>
+      <div id="verdict"><h3 id="v-title"></h3><p id="v-text"></p><ul id="v-advice"></ul></div>
+      <div id="warn" role="alert" hidden></div>
+      <div class="charts">
+        <article class="ch" id="c-cost"><h4></h4><p></p><div class="viz"></div></article>
+        <article class="ch" id="c-week"><h4></h4><p></p><div class="viz"></div></article>
+        <article class="ch wide2" id="c-share"><h4></h4><p></p><div class="viz"></div></article>
+        <article class="ch" id="c-repeat"><h4></h4><p></p><div class="viz"></div></article>
+        <article class="ch" id="c-tC"><h4></h4><p></p><div class="viz"></div></article>
+        <article class="ch" id="c-tT"><h4></h4><p></p><div class="viz"></div></article>
+        <article class="ch" id="c-U"><h4></h4><p></p><div class="viz"></div></article>
+        <article class="ch" id="c-E"><h4></h4><p></p><div class="viz"></div></article>
+        <article class="ch" id="c-L"><h4></h4><p></p><div class="viz"></div></article>
+        <div class="wide2"><h4 id="th-title"></h4><div id="th"></div></div>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<section id="agir" class="alt"><div class="in stackv">
+  <h2><span class="fr" lang="fr">Sans correction, le phénomène s’entretient</span><span class="en" lang="en">Left alone, the pattern feeds itself</span></h2>
+  <div class="g2">
+    <div class="ruled"><h3><span class="fr" lang="fr">Dépendance</span><span class="en" lang="en">Dependency</span></h3><p class="fr" lang="fr" style="margin-top:6px">L’équipe transversale dépanne → le client n’apprend pas → la tâche reste longue pour lui → il sollicite de nouveau l’équipe.</p><p class="en" lang="en" style="margin-top:6px">The service team helps → the client does not learn → the task stays slow for them → they ask the team again.</p></div>
+    <div class="ruled"><h3><span class="fr" lang="fr">Érosion</span><span class="en" lang="en">Erosion</span></h3><p class="fr" lang="fr" style="margin-top:6px">L’équipe développe moins → le service devient moins autonome → les clients la sollicitent davantage.</p><p class="en" lang="en" style="margin-top:6px">The team builds less → the service becomes less self-service → clients ask the team more often.</p></div>
+  </div>
+  <div class="g2" style="margin-top:18px">
+    <div class="stackv">
+      <h3><span class="fr" lang="fr">D’abord, mesurer</span><span class="en" lang="en">First, measure</span></h3>
+      <p class="fr" lang="fr">Pour chaque demande, pendant quelques semaines : le client pouvait-il la traiter seul ?</p><p class="en" lang="en">For each request, over a few weeks: could the client have handled it alone?</p>
+      <div class="g2" style="gap:14px">
+        <div class="box"><h3 class="pos"><span class="fr" lang="fr">Oui</span><span class="en" lang="en">Yes</span></h3><span class="fr" lang="fr">Le sujet est l’usage : accompagner le client et rendre le coût visible.</span><span class="en" lang="en">The issue is usage: support the client and make the cost visible.</span></div>
+        <div class="box"><h3 class="neg"><span class="fr" lang="fr">Non</span><span class="en" lang="en">No</span></h3><span class="fr" lang="fr">Le sujet est le service : combler la fonction, le droit ou la documentation qui manque.</span><span class="en" lang="en">The issue is the service: add the missing feature, access right or documentation.</span></div>
+      </div>
+    </div>
+    <div class="stackv">
+      <h3><span class="fr" lang="fr">Ensuite, cinq leviers</span><span class="en" lang="en">Then, five levers</span></h3>
+      <ul class="list">
+        <li><span><span class="fr" lang="fr">Faire avec le client plutôt qu’à sa place</span><span class="en" lang="en">Do it with the client, not for them</span></span><code>tC ↓</code></li>
+        <li><span><span class="fr" lang="fr">Demander ce qui a été tenté et l’échéance réelle</span><span class="en" lang="en">Ask what was tried and what the real deadline is</span></span><code>q ↑ L ↓</code></li>
+        <li><span><span class="fr" lang="fr">Tenir une permanence tournante dans l’équipe</span><span class="en" lang="en">Run a rotating duty slot in the team</span></span><code>s ↓</code></li>
+        <li><span><span class="fr" lang="fr">Réserver une capacité de développement</span><span class="en" lang="en">Ring-fence time to build</span></span><code>E ↓</code></li>
+        <li><span><span class="fr" lang="fr">Publier les heures par client, arbitrer au-delà d’un quota</span><span class="en" lang="en">Publish hours per client, arbitrate above a quota</span></span><code>L ↓</code></li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<section id="modele"><div class="in stackv">
+  <h2><span class="fr" lang="fr">Le modèle</span><span class="en" lang="en">The model</span></h2>
+  <div class="g2">
+    <div class="stackv">
+      <h3><span class="fr" lang="fr">Une demande</span><span class="en" lang="en">One request</span></h3>
+      <div class="fx" style="background:var(--alt)"><span class="fr" lang="fr">Le client demande si&nbsp;:<br>tC + U &gt; q<br>L’entreprise y gagne si&nbsp;:<br>tC + U &gt; q + tT + s + E + R<br>E = (tT + s) / Ddev × V</span><span class="en" lang="en">The client asks if:<br>tC + U &gt; q<br>The company gains if:<br>tC + U &gt; q + tT + s + E + R<br>E = (tT + s) / Ddev × V</span></div>
+      <h3><span class="fr" lang="fr">Une semaine</span><span class="en" lang="en">One week</span></h3>
+      <div class="fx" style="background:var(--alt)"><span class="fr" lang="fr">Capacité = N × f × H<br>Développement = capacité − L × (tT + s) − S</span><span class="en" lang="en">Capacity = N × f × H<br>Building = capacity − L × (tT + s) − S</span></div>
+    </div>
+    <div class="stackv">
+      <h3><span class="fr" lang="fr">Les symboles</span><span class="en" lang="en">Symbols</span></h3>
+      <dl class="fr" lang="fr"><dt>tC</dt><dd>temps du client ; tC′ une fois qu’il a appris</dd><dt>tT</dt><dd>temps de l’équipe transversale</dd><dt>q</dt><dd>demande et validation par le client</dd><dt>s</dt><dd>interruption et reprise de l’équipe</dd><dt>U</dt><dd>valeur du délai gagné, nulle si les deux tiennent l’échéance</dd><dt>E</dt><dd>retard causé aux autres</dd><dt>R</dt><dd>traçabilité : ticket, accord, droits</dd><dt>Ddev</dt><dd>développement hebdomadaire de la personne sollicitée</dd><dt>V</dt><dd>gain hebdomadaire du développement retardé</dd><dt>N, f, H</dt><dd>personnes, part de temps, heures par semaine</dd><dt>L, S</dt><dd>demandes et support par semaine</dd></dl>
+      <dl class="en" lang="en"><dt>tC</dt><dd>client’s time; tC′ once the client has learned</dd><dt>tT</dt><dd>service team’s time</dd><dt>q</dt><dd>client’s request and validation</dd><dt>s</dt><dd>team’s interruption and resumption</dd><dt>U</dt><dd>value of time gained, zero if both would meet the deadline</dd><dt>E</dt><dd>delay caused to others</dd><dt>R</dt><dd>audit trail: ticket, approval, access rights</dd><dt>Ddev</dt><dd>weekly build time of the person asked</dd><dt>V</dt><dd>weekly gain from the delayed development</dd><dt>N, f, H</dt><dd>people, share of time, hours per week</dd><dt>L, S</dt><dd>requests and support per week</dd></dl>
+    </div>
+  </div>
+  <div class="ruled"><h3><span class="fr" lang="fr">Ce que le modèle suppose</span><span class="en" lang="en">What the model assumes</span></h3>
+    <p class="fr" lang="fr" style="margin-top:8px">Une heure du client vaut une heure de l’équipe transversale. Les demandes arrivent régulièrement ; en réalité, elles s’accumulent et les retards apparaissent plus tôt. Le client qui a appris n’oublie pas, sauf dans la courbe prévue pour cela. Un bilan inférieur à 15 % du coût est présenté comme neutre : ce seuil est une convention. Les résultats valent ce que valent les estimations saisies.</p>
+    <p class="en" lang="en" style="margin-top:8px">One hour of the client is worth one hour of the service team. Requests arrive steadily; in reality they pile up and delays appear earlier. A client who has learned does not forget, except in the line drawn for that purpose. A balance under 15% of the cost is shown as neutral: that threshold is a convention. Results are only as good as the estimates entered.</p></div>
+</div></section>
+</main>
+
+<footer><div class="in">
+  <span class="fr" lang="fr">Fait par <a href="https://github.com/84piranhas">84piranhas</a> avec Claude · Décembre 2026</span><span class="en" lang="en">Made by <a href="https://github.com/84piranhas">84piranhas</a> with Claude · December 2026</span>
+  · <a href="https://github.com/84piranhas/projects/tree/main/cout-invisible">Source</a>
+</div></footer>
+
+<script src="model.js"></script>
+<script src="texts.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
