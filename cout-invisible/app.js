@@ -261,7 +261,14 @@
     if (a.S > m.K) w.push(T('Le support dépasse la capacité de l’équipe.', 'Support exceeds the team’s capacity.'));
     $('#warn').hidden = !w.length; $('#warn').textContent = w.join(' ');
   }
-  let raf = 0; const changed = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(render); save(); };
+  // D'où viennent les valeurs affichées : déduit des valeurs elles-mêmes, donc toujours vrai.
+  const caseOf = () => Object.keys(CASES).find(id => Object.keys(FIELDS).every(k => Math.abs(P[k] - CASES[id][k]) < 1e-3));
+  function renderState() {
+    const id = caseOf(), t = id === 'saturation' ? T('Valeurs affichées : cas 1', 'Values shown: case 1') : id === 'repetition' ? T('Valeurs affichées : cas 2', 'Values shown: case 2') : T('Valeurs affichées : les vôtres', 'Values shown: yours');
+    if ($('#state').textContent !== t) $('#state').textContent = t;
+    $$('.src [data-case]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.case === id)));
+  }
+  let raf = 0; const changed = () => { $('#toast').textContent = ''; renderState(); cancelAnimationFrame(raf); raf = requestAnimationFrame(render); save(); };
 
   function renderCases() {
     const a1 = CASES.saturation, m1 = compute(a1), a2 = CASES.repetition, m2 = compute(a2);
@@ -287,9 +294,9 @@
     $$('.lang button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === l)));
     document.title = T('Le coût invisible des sollicitations', 'The hidden cost of asking');
     $('meta[name="description"]').content = T('Quand un client fait faire son travail par une équipe transversale, qui paie ? Deux cas chiffrés et un simulateur à remplir avec vos données.', 'When a client hands its work to a shared-service team, who pays? Two worked cases and a simulator to fill in with your own data.');
-    sync(); renderCases(); render();
+    $('#toast').textContent = ''; sync(); renderCases(); renderState(); render();
   }
-  function loadCase(id) { P = { ...CASES[id] }; sync(); changed(); $('#toast').textContent = id === 'saturation' ? T('Valeurs du cas 1 chargées.', 'Case 1 values loaded.') : T('Valeurs du cas 2 chargées.', 'Case 2 values loaded.'); }
+  function loadCase(id) { P = { ...CASES[id] }; sync(); changed(); }
 
   buildFields();
   const qs = new URLSearchParams(location.search);

@@ -141,6 +141,8 @@ legend{font-weight:800;font-size:19px;padding:0 0 6px}
 #th div{border-top:2px solid var(--ink);padding-top:9px;font-size:15px;line-height:1.45}
 #warn{border:2px solid var(--neg);padding:12px 16px;margin-top:18px;font-size:16px}
 #toast{font-size:16px;color:var(--muted)}
+#state{font-weight:600}
+.src [aria-pressed=true]{background:var(--ink);color:var(--bg)}
 dl{margin:0;display:grid;grid-template-columns:76px minmax(0,1fr);gap:6px 12px;font-size:16px}
 dt{font-family:'JetBrains Mono',monospace;font-weight:700}dd{margin:0}
 .fx{background:var(--bg);padding:16px 18px;font-family:'JetBrains Mono',monospace;font-weight:700;font-size:16px;line-height:1.8;overflow-x:auto;white-space:nowrap}
@@ -244,13 +246,14 @@ footer{padding-block:28px 40px;font-size:15px;color:var(--muted)}
     <h2><span class="fr" lang="fr">Votre cas : saisissez vos données</span><span class="en" lang="en">Your case: enter your own data</span></h2>
     <p class="fr" lang="fr">Changez une valeur : votre infographie, les graphiques et leurs commentaires se recalculent. Un bilan positif signifie que passer par l’équipe transversale fait gagner du temps à l’entreprise. Vos valeurs restent dans votre navigateur.</p>
     <p class="en" lang="en">Change a value: your infographic, the charts and their comments update. A positive balance means that going through the service team saves the company time. Your values stay in your browser.</p>
-    <div class="btns">
+    <div class="btns src">
       <button type="button" class="btn" data-case="saturation"><span class="fr" lang="fr">Partir du cas 1</span><span class="en" lang="en">Start from case 1</span></button>
       <button type="button" class="btn" data-case="repetition"><span class="fr" lang="fr">Partir du cas 2</span><span class="en" lang="en">Start from case 2</span></button>
       <button type="button" class="btn main" id="copy"><span class="fr" lang="fr">Copier le lien avec mes valeurs</span><span class="en" lang="en">Copy a link with my values</span></button>
       <a class="btn only-s" href="#votre-infographie"><span class="fr" lang="fr">Voir votre infographie</span><span class="en" lang="en">See your infographic</span></a>
       <span id="toast" role="status"></span>
     </div>
+    <p id="state" role="status"></p>
   </div>
   <div id="strip"></div>
   <div class="lay">
