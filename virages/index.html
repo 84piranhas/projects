@@ -79,7 +79,7 @@ details{padding:12px 18px 18px;font-size:12.5px;color:var(--muted)}summary{curso
         <label>Style de virages<select id="style"><option value="">Tous</option><option value="F">Amples, fluides</option><option value="M">Mixtes</option><option value="T">Serrés, techniques</option></select></label>
         <label>Longueur<select id="long"><option value="0">Toutes</option><option value="3">3 km et plus</option><option value="8">8 km et plus</option><option value="15">15 km et plus</option></select></label>
         <label>Classer par<select id="tri"><option value="note">Note</option><option value="n">Nombre de virages</option><option value="km">Longueur</option></select></label>
-        <label class="case"><input type="checkbox" id="petites"> Ajouter les petites routes sans numéro, souvent étroites</label>
+        <label class="case"><input type="checkbox" id="petites"> Ajouter les petites routes locales, souvent étroites</label>
         <label class="case"><input type="checkbox" id="circuits" checked> Circuits asphaltés</label>
       </div>
       <div class="entete" id="entete" aria-live="polite"></div>
@@ -240,7 +240,8 @@ function ouvrir(r) {
   const haut = Math.max(0, ...r.cols.map(c => c[1])), al = [];
   if (r.hiver) al.push('Fermeture hivernale signalée.'); else if (haut >= 1500) al.push(`Passage à ${nb(haut)} m : la route peut être fermée l'hiver.`);
   if (r.moto) al.push('Restriction aux motos signalée à certaines périodes : vérifiez la réglementation locale.');
-  if (r.petite) al.push('Petite route sans numéro, souvent étroite et parfois gravillonnée.');
+  if (r.petite) al.push('Petite route locale, souvent étroite et parfois gravillonnée.');
+  else if (!r.ref) al.push('Sans numéro dans OpenStreetMap, mais classée comme route de liaison.');
   montrer(`<h2>${esc(titre(r))}</h2><div class="d">${esc(trajet(r))}, ${esc(D.departements[r.dep])}</div>
     <div class="chiffres"><div><b style="color:var(${varNote(r.note)})">${r.note}</b>note sur 100</div><div><b>${r.n}</b>virages</div><div><b>${nb(r.km, 1)}</b>km</div>
     <div><b>${nb(r.n / r.km, 1)}</b>virages par km</div><div><b>${r.ep}</b>épingles</div>${r.rang ? `<div><b>${r.rang === 1 ? '1re' : nb(r.rang) + 'e'}</b>de la région</div>` : ''}</div>
