@@ -1,0 +1,262 @@
+{
+ "verifie": "2026-12-31",
+ "circuits": [
+  {
+   "nom": "Circuit Auxois Sud (Pouilly-en-Auxois)",
+   "motif": "Auxois Sud|Pouilly-en-Auxois",
+   "statut": "oui",
+   "note": "Tarif moto et side-car affiché par le circuit, sur réservation.",
+   "source": "https://circuit-auxois-sud.fr/"
+  },
+  {
+   "nom": "Circuit Bugatti (Le Mans)",
+   "motif": "^Circuit Bugatti",
+   "statut": "oui",
+   "note": "Journées de roulage moto ; certaines dates sont réservées aux licenciés.",
+   "source": "https://www.adrenactive.com/journee-roulage-moto-le-mans-9423.htm"
+  },
+  {
+   "nom": "Circuit Carole (Tremblay-en-France)",
+   "motif": "^Circuit Carole",
+   "statut": "oui",
+   "note": "Circuit moto géré par la Fédération française de motocyclisme ; roulages en 2026.",
+   "source": "https://www.helloasso.com/associations/x-trem-racing/evenements/roulage-au-circuit-carole-du-samedi-10-octobre-2026"
+  },
+  {
+   "nom": "Circuit LFG (La Ferté-Gaucher)",
+   "motif": "Circuit LFG",
+   "statut": "oui",
+   "note": "Journées de roulage libre moto, en semaine et le week-end.",
+   "source": "https://www.adrenactive.com/roulage-moto-ferte-gaucher-9537.htm"
+  },
+  {
+   "nom": "Circuit Maison Blanche (Le Mans)",
+   "motif": "^Circuit Maison Blanche",
+   "statut": "a_confirmer",
+   "note": "Piste école homologuée aussi pour la moto ; l'école du Mans y mentionne des motos, sans date de roulage trouvée.",
+   "source": "https://www.lemansdriver.fr/produits/moto/"
+  },
+  {
+   "nom": "Circuit Pau-Arnos",
+   "motif": "Pau-Arnos",
+   "statut": "oui",
+   "note": "Journées moto organisées par le circuit, tarifs 2026 publiés.",
+   "source": "https://www.tourisme64.com/activites/arnos/LOIAQU064FS0008T-circuit-pau-arnos-moto-auto/"
+  },
+  {
+   "nom": "Circuit Paul Armagnac (Nogaro)",
+   "motif": "Paul Armagnac",
+   "statut": "oui",
+   "note": "Journées de roulage moto avec sa machine ou en location.",
+   "source": "https://www.sport-decouverte.com/journee-roulage-moto-circuit-nogaro.html"
+  },
+  {
+   "nom": "Circuit Paul Ricard (Le Castellet)",
+   "motif": "Circuit Paul Ricard",
+   "statut": "oui",
+   "note": "Roulages avec sa moto sur la piste Grand Prix et au Driving Center voisin.",
+   "source": "https://www.sport-decouverte.com/journee-de-roulage-moto-personelle-circuit-paul-ricard-castellet-piste-gp.html"
+  },
+  {
+   "nom": "Circuit d'Abbeville",
+   "motif": "Circuit d'Abbeville",
+   "statut": "non",
+   "note": "Aucun roulage moto trouvé : les offres et le calendrier consultés ne mentionnent que l'auto.",
+   "source": "https://en.europatrackdays.com/racetrack-calendar/4/circuit-d-abbeville"
+  },
+  {
+   "nom": "Circuit d'Albi",
+   "motif": "^Circuit d'Albi",
+   "statut": "non",
+   "note": "Aucun roulage moto public trouvé en 2026 : les journées publiées par l'organisateur ne comportent que des catégories auto. La préfecture limite l'usage de la piste.",
+   "source": "https://www.asa-albi.com/trackday"
+  },
+  {
+   "nom": "Circuit d'Alès",
+   "motif": "^Circuit d'Alès|^Pôle Mécanique",
+   "statut": "oui",
+   "note": "Journées de roulage moto au Pôle mécanique.",
+   "source": "https://www.adrenactive.com/journee-roulage-moto-ales-cevennes-9418.htm"
+  },
+  {
+   "nom": "Circuit d'Issoire (CEERTA)",
+   "motif": "CEERTA",
+   "statut": "oui",
+   "note": "Roulages moto avec sa machine ou en location.",
+   "source": "https://www.sport-decouverte.com/roulage-avec-moto-personnelle-circuit-issoire.html"
+  },
+  {
+   "nom": "Circuit de Bresse",
+   "motif": "Circuit de Bresse",
+   "statut": "oui",
+   "note": "Journées de roulage moto, avec sa machine ou en location.",
+   "source": "https://www.sport-decouverte.com/journee-roulage-moto-circuit-bresse.html"
+  },
+  {
+   "nom": "Circuit de Charade",
+   "motif": "^Circuit de Charade",
+   "statut": "non",
+   "note": "Motos interdites par les arrêtés d'homologation de 2015 et 2020, sauf parades encadrées. Aucun texte plus récent trouvé.",
+   "source": "https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000042007675"
+  },
+  {
+   "nom": "Circuit de Chenevières",
+   "motif": "Chenevières",
+   "statut": "a_confirmer",
+   "note": "Présenté comme ouvert à l'auto et à la moto, mais aucune date de roulage moto trouvée.",
+   "source": "https://mamotosurcircuit.com/circuits/chenevieres/"
+  },
+  {
+   "nom": "Circuit de Clastres",
+   "motif": "Clastres",
+   "statut": "oui",
+   "note": "Roulages moto, dont un week-end en septembre 2026.",
+   "source": "https://www.helloasso.com/associations/x-trem-racing/evenements/week-end-au-circuit-de-clastres-les-26-27-septembre-2026-1"
+  },
+  {
+   "nom": "Circuit de Croix-en-Ternois",
+   "motif": "Croix-en-Ternois",
+   "statut": "oui",
+   "note": "Journées de roulage moto ; piste homologuée par la Fédération française de motocyclisme.",
+   "source": "https://www.sport-decouverte.com/journee-roulage-moto-circuit-croix-en-ternois.html"
+  },
+  {
+   "nom": "Circuit de Dijon-Prenois",
+   "motif": "Dijon-Prenois",
+   "statut": "oui",
+   "note": "Stages moto proposés sur le site du circuit.",
+   "source": "https://www.circuit-dijon-prenois.com/?p=4151"
+  },
+  {
+   "nom": "Circuit de Folembray",
+   "motif": "Folembray",
+   "statut": "oui",
+   "note": "Journées de roulage moto de mars à octobre.",
+   "source": "https://www.adrenactive.com/roulage-moto-circuit-folembray-11180.htm"
+  },
+  {
+   "nom": "Circuit de Haute Saintonge",
+   "motif": "Haute[ -]Saintonge",
+   "statut": "oui",
+   "note": "Roulages moto réguliers, dates 2027 déjà annoncées.",
+   "source": "https://www.calendrier-piste.fr/circuit/58-Haute-Saintonge",
+   "position": [
+    45.2422,
+    -0.0958
+   ],
+   "rayon": 600
+  },
+  {
+   "nom": "Autodrome de Linas-Montlhéry",
+   "motif": "Linas-Montlhéry",
+   "statut": "oui",
+   "note": "Journées encadrées avec sa moto, plusieurs dates en 2026.",
+   "source": "https://plantrackday.com/fr/circuits/autodrome-de-linas-montlhery-110"
+  },
+  {
+   "nom": "Circuit de Loire-Atlantique (Fay-de-Bretagne)",
+   "motif": "Loire-Atlantique",
+   "statut": "oui",
+   "note": "Stages et roulages moto, dont plusieurs dates en 2026.",
+   "source": "https://www.helloasso.com/associations/ak-racing-club/evenements/06-et-07-aout-2026-stages-moto-et-roulages-fay-de-bretagne"
+  },
+  {
+   "nom": "Circuit de Lurcy-Lévis",
+   "motif": "Lurcy-L",
+   "statut": "a_confirmer",
+   "note": "A accueilli des roulages moto, mais aucune date moto trouvée pour 2026.",
+   "source": "https://mamotosurcircuit.com/circuits/lurcy-levis/"
+  },
+  {
+   "nom": "Circuit de Lédenon",
+   "motif": "Ledenon|Lédenon",
+   "statut": "oui",
+   "note": "Journées de roulage moto, dont une de la FFMC en septembre 2026.",
+   "source": "https://www.lerepairedesmotards.com/agenda/programme-journee-piste-ledenon-circuit-ledenon-ledenon-25515.php"
+  },
+  {
+   "nom": "Circuit de Mirecourt",
+   "motif": "Circuit de Mirecourt",
+   "statut": "oui",
+   "note": "Roulages moto, dont un de la Ligue moto du Grand Est en octobre 2026.",
+   "source": "https://www.helloasso.com/associations/ligue-moto-du-grand-est/evenements/roulage-vitesse-03-10-2026-2-juvaincourt-88-2"
+  },
+  {
+   "nom": "Circuit de Mornay",
+   "motif": "Circuit de Mornay",
+   "statut": "non",
+   "note": "Aucun roulage moto trouvé : les journées de piste publiées en 2026 sont pour les voitures.",
+   "source": "https://www.circuit-mornay.fr/product/formule-trackday/"
+  },
+  {
+   "nom": "Circuit de Nevers Magny-Cours",
+   "motif": "Nevers Magny-Cours",
+   "statut": "oui",
+   "note": "Roulages avec sa moto sur la piste Grand Prix.",
+   "source": "https://www.sport-decouverte.com/roulage-avec-moto-personnelle-circuit-magny-cours-gp.html"
+  },
+  {
+   "nom": "Circuit de Pont-l'Évêque",
+   "motif": "Pont-L'Évêque",
+   "statut": "non",
+   "note": "Aucun roulage moto trouvé : les offres consultées sont toutes auto.",
+   "source": "https://www.sportracingcar.com/circuits/pont-l-eveque/"
+  },
+  {
+   "nom": "Circuit de Touraine",
+   "motif": "Circuit de Touraine",
+   "statut": "non",
+   "note": "Aucune information trouvée sur un roulage moto.",
+   "source": ""
+  },
+  {
+   "nom": "Circuit de Vendée (Fontenay-le-Comte)",
+   "motif": "circuits? de vendée",
+   "statut": "oui",
+   "note": "Piste auto et moto ; stages moto en 2026. Roulage libre à demander au circuit.",
+   "source": "https://www.adrenactive.com/stage-pilotage-moto-poitiers-fontenay-le-comte-8325.htm"
+  },
+  {
+   "nom": "Circuit des Écuyers",
+   "motif": "Écuyers|Ecuyers",
+   "statut": "oui",
+   "note": "Journées de roulage moto, dates 2027 déjà annoncées.",
+   "source": "https://tarmago.com/fr/circuits/ecuyers"
+  },
+  {
+   "nom": "Circuit du Bourbonnais",
+   "motif": "Circuit du Bourbonnais",
+   "statut": "oui",
+   "note": "Roulages et stages avec sa moto.",
+   "source": "https://www.sport-decouverte.com/stage-pilotage-moto-personnelle-circuit-bourbonnais.html"
+  },
+  {
+   "nom": "Circuit du Grand Sambuc",
+   "motif": "Grand Sambuc",
+   "statut": "non",
+   "note": "Plus homologué pour les motos depuis 2009, selon les guides de circuits.",
+   "source": "https://www.grand-prix-motos.com/circuits-et-pistes-moto/circuits-et-pistes-moto-en-france/"
+  },
+  {
+   "nom": "Anneau du Rhin",
+   "motif": "Anneau du Rhin",
+   "statut": "oui",
+   "note": "Nombreuses journées moto en 2026, souvent par des organisateurs suisses et allemands.",
+   "source": "https://crmoto.eu/en/event/anneu-du-rhin"
+  },
+  {
+   "nom": "Circuit du Val de Vienne (Le Vigeant)",
+   "motif": "Vigeant|Val de Vienne",
+   "statut": "oui",
+   "note": "Journées de roulage moto.",
+   "source": "https://www.adrenactive.com/roulage-moto-val-de-vienne-11290.htm"
+  },
+  {
+   "nom": "Circuit du Var (Le Luc)",
+   "motif": "Autodrome du Var",
+   "statut": "oui",
+   "note": "Roulages moto fréquents, annoncés sur le site du circuit.",
+   "source": "https://www.circuitduvar.com/event-details/roulage-motos-134"
+  }
+ ]
+}
