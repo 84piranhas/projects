@@ -6,6 +6,9 @@
 <title>Virages — les routes à moto de France</title>
 <meta name="description" content="Carte des routes les plus sinueuses de France métropolitaine et de Corse, détectées virage par virage, avec les circuits asphaltés.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Virages">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <style>
 :root{--panel:#fffffff5;--text:#1c1d21;--muted:#62646c;--line:#dfe0e4;--soft:#f1f2f4;--accent:#b93f10;--n1:#e0a100;--n2:#e8622c;--n3:#c21f4e;--n4:#6a1b8a;--circuit:#0b6fb8}
@@ -47,6 +50,8 @@ details{padding:12px 18px 18px;font-size:12.5px;color:var(--muted)}summary{curso
 .circ{width:14px;height:14px;transform:rotate(45deg);background:var(--circuit);border:2px solid #fff;border-radius:3px}
 .circ.a_confirmer{background:#fff;border:3px solid var(--circuit)}
 .circ.non{background:#8b8e96;transform:rotate(45deg) scale(.7)}
+.choix{border:0;padding:0;margin:14px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:13px}
+.choix legend{float:left;color:var(--muted);padding:0}.choix label{display:flex;gap:5px;align-items:center;cursor:pointer}.choix input{accent-color:var(--accent);margin:0}
 #bascule{display:none}
 @media (max-width:760px){
  #carte{inset:0 0 45vh 0}aside{inset:auto 0 0 0;width:auto;height:45vh;border-right:0;border-top:1px solid var(--line)}
@@ -99,6 +104,9 @@ const nb = (v, d = 0) => v.toLocaleString('fr-FR', {minimumFractionDigits: d, ma
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const PALIERS = [[80, '--n4', '80 et plus'], [70, '--n3', '70 à 79'], [60, '--n2', '60 à 69'], [0, '--n1', 'moins de 60']];
 const STATUT = {oui: 'Ouvert à la moto lors de journées organisées', a_confirmer: 'Accès moto à confirmer', non: 'Pas de roulage moto connu'};
+const TYPES = [['Serrés, moins de 30 m de rayon', '--n3'], ['Moyens, 30 à 70 m', '--n2'], ['Amples, 70 à 150 m', '--n1']];
+let couleur = 'virages';                 // coloration de la route sélectionnée : 'virages' ou 'note'
+try { couleur = localStorage.getItem('virages.couleur') === 'note' ? 'note' : 'virages'; } catch {}
 const varNote = n => PALIERS.find(p => n >= p[0])[1];
 const ZOOM_TOUT = 9, ZOOM_ZONES = 8;     // en dessous de ZOOM_TOUT, seules les meilleures routes sont tracées
 
@@ -125,15 +133,15 @@ const trajet = r => r.a === r.b ? 'Près ' + de(r.a) : r.a + ' – ' + r.b;
 fetch('data/routes.json').then(r => { if (!r.ok) throw Error(r.status); return r.json(); }).then(d => {
   D = d;
   R = d.routes.map((r, i) => {
-    const [note, dep, reg, ref, nom, a, b, km, n, ep, serres, moyens, larges, cols, drap, rang, trace] = r;
+    const [note, dep, reg, ref, nom, a, b, km, n, ep, serres, moyens, larges, cols, drap, rang, trace, codeVir] = r;
     const pts = decoder(trace);
-    return {i, note, dep, reg, ref, nom, a, b, km, n, ep, serres, moyens, larges, cols, rang, pts, petite: drap & 1, hiver: drap & 2, moto: drap & 4,
+    return {i, note, dep, reg, ref, nom, a, b, km, n, ep, serres, moyens, larges, cols, rang, pts, codeVir, petite: drap & 1, hiver: drap & 2, moto: drap & 4,
       style: serres / n > .35 ? 'T' : larges / n > .28 ? 'F' : 'M', bornes: L.latLngBounds(pts)};
   });
   for (const [c, n] of Object.entries(d.regions).sort((x, y) => x[1].localeCompare(y[1], 'fr'))) $('region').add(new Option(n, c));
   $('sous').textContent = `${nb(R.length)} routes sinueuses, ${d.zones.length} zones et ${d.circuits.filter(c => c[6] === 'oui').length} circuits ouverts à la moto, en métropole et en Corse.`;
   $('methode').textContent = `${nb(d.analyse)} km de routes d'OpenStreetMap ont été analysés point par point (données du ${new Date(d.date).toLocaleDateString('fr-FR', {day: 'numeric', month: 'long', year: 'numeric'})}).`;
-  $('legende').innerHTML = PALIERS.map(p => `<div><i style="background:var(${p[1]})"></i>${p[2]}</div>`).join('') + '<div><i style="height:12px;width:12px;margin:0 10px 0 3px;border-radius:50%;border:1.5px solid var(--text)"></i>zone de 12 km</div><div><i style="height:10px;width:10px;margin:0 11px 0 4px;transform:rotate(45deg);background:var(--circuit)"></i>circuit ouvert à la moto</div><div><i style="height:10px;width:10px;margin:0 11px 0 4px;transform:rotate(45deg);background:#fff;border:2px solid var(--circuit);border-radius:0"></i>accès moto à confirmer</div><div><i style="height:8px;width:8px;margin:0 12px 0 5px;transform:rotate(45deg);background:#8b8e96"></i>pas de roulage moto connu</div>';
+  legender();
   d.zones.forEach(z => {
     const c = L.circle([z[3], z[4]], {radius: 12000, renderer: toile, weight: 1.5, color: css('--text'), fillColor: css('--text'), fillOpacity: .06 + .16 * Math.min(1, z[5] / 1500)})
       .bindTooltip(`<b>Zone ${esc(de(z[0]))}</b><br>${nb(z[7].length)} routes, ${nb(z[5])} virages sur ${nb(z[6])} km`)
@@ -142,6 +150,43 @@ fetch('data/routes.json').then(r => { if (!r.ok) throw Error(r.status); return r
   });
   dessiner();
 }).catch(e => { console.error(e); $('sous').textContent = "Les routes n'ont pas pu être chargées. Rechargez la page ; si cela persiste, vérifiez votre connexion."; });
+
+function legender() {
+  $('legende').innerHTML = (choisie && couleur === 'virages'
+    ? TYPES.map(t => `<div><i style="background:var(${t[1]})"></i>${t[0]}</div>`).join('') + '<div><i style="background:var(--text)"></i>ligne droite ou courbe légère</div><div><i style="background:var(--muted);opacity:.6"></i>autres routes</div>'
+    : PALIERS.map(p => `<div><i style="background:var(${p[1]})"></i>note ${p[2]}</div>`).join('')) + '<div><i style="height:12px;width:12px;margin:0 10px 0 3px;border-radius:50%;border:1.5px solid var(--text)"></i>zone de 12 km</div><div><i style="height:10px;width:10px;margin:0 11px 0 4px;transform:rotate(45deg);background:var(--circuit)"></i>circuit ouvert à la moto</div><div><i style="height:10px;width:10px;margin:0 11px 0 4px;transform:rotate(45deg);background:#fff;border:2px solid var(--circuit);border-radius:0"></i>accès moto à confirmer</div><div><i style="height:8px;width:8px;margin:0 12px 0 5px;transform:rotate(45deg);background:#8b8e96"></i>pas de roulage moto connu</div>';
+}
+
+// Position des virages le long du tracé : [début m, fin m, type 0 serré, 1 moyen, 2 ample]. Codage : positions() de publier.py.
+function virages(r) {
+  if (r.vir) return r.vir;
+  let i = 0, m = 0; const t = r.codeVir;
+  const lire = () => { let v = 0, d = 0, c; do { c = t.charCodeAt(i++) - 63; v |= (c & 31) << d; d += 5; } while (c >= 32); return v; };
+  const e = metres(r).s.at(-1) / lire(); r.vir = [];
+  while (i < t.length) { const d = m + lire(), v = lire(); m = d + Math.floor(v / 3); r.vir.push([d * e, m * e, v % 3]); }
+  return r.vir;
+}
+function metres(r) {
+  const [la, lo] = r.pts[0], c = 111320 * Math.cos(la * Math.PI / 180), x = r.pts.map(p => (p[1] - lo) * c), y = r.pts.map(p => (p[0] - la) * 111195), s = [0];
+  for (let i = 1; i < x.length; i++) s.push(s[i - 1] + Math.hypot(x[i] - x[i - 1], y[i] - y[i - 1]));
+  return {x, y, s};
+}
+function troncon(r, s, d, f) {               // morceau du tracé entre d et f mètres
+  const en = m => { let i = 1; while (i < s.length - 1 && s[i] < m) i++; const t = (m - s[i - 1]) / (s[i] - s[i - 1] || 1), p = r.pts[i - 1], q = r.pts[i]; return [p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]; };
+  return [en(d), ...r.pts.filter((_, i) => s[i] > d && s[i] < f), en(f)];
+}
+function surligner() {
+  gSel.clearLayers(); const r = choisie; if (!r) return;
+  const trait = (pts, o) => L.polyline(pts, {renderer: toile, interactive: false, ...o}).addTo(gSel);
+  if (couleur === 'virages') {
+    trait(r.pts, {color: css('--panel').slice(0, 7), weight: 11}); trait(r.pts, {color: css('--text'), weight: 4});
+    const {s} = metres(r);
+    for (const [d, f, t] of virages(r)) trait(troncon(r, s, d, f), {color: css(TYPES[t][1]), weight: 7, lineCap: 'butt'});
+  } else {
+    trait(r.pts, {color: css('--text'), weight: 11, opacity: .35}); trait(r.pts, {color: css(varNote(r.note)), weight: 5});
+  }
+  L.circleMarker(r.pts[0], {renderer: toile, radius: 6, color: '#fff', weight: 2, fillColor: '#1c1d21', fillOpacity: 1}).bindTooltip('Départ').addTo(gSel);
+}
 
 function garde(r) {
   const s = $('style').value;
@@ -152,9 +197,9 @@ function dessiner() {
   const z = carte.getZoom(), vue = carte.getBounds().pad(.15), reg = $('region').value;
   const f = R.filter(garde), detail = z >= ZOOM_TOUT;
   const vis = f.filter(r => vue.intersects(r.bornes) && (detail || r.note >= 60 || r.rang && r.rang <= 40));
-  gRoutes.clearLayers();
+  gRoutes.clearLayers(); const estompe = choisie && couleur === 'virages';
   for (const r of vis.slice().reverse())
-    L.polyline(r.pts, {renderer: toile, color: css(varNote(r.note)), weight: detail ? 4 : z >= 7 ? 2.5 : 1.5, opacity: .9})
+    L.polyline(r.pts, {renderer: toile, color: css(estompe ? '--muted' : varNote(r.note)), weight: detail ? 4 : z >= 7 ? 2.5 : 1.5, opacity: estompe ? .45 : .9})
       .bindTooltip(`<b>${esc(titre(r))}</b><br>${r.n} virages sur ${nb(r.km, 1)} km, note ${r.note}`, {sticky: true}).on('click', e => { L.DomEvent.stop(e); ouvrir(r); }).addTo(gRoutes);
   tousZones.forEach(m => z <= ZOOM_ZONES && (!reg || m.reg === reg) ? m.addTo(gZones).bringToBack() : gZones.removeLayer(m));
   gCirc.clearLayers();
@@ -163,7 +208,7 @@ function dessiner() {
     if (z >= 12) c[5].forEach(t => L.polyline(decoder(t), {renderer: toile, color: css('--circuit'), weight: 3, interactive: false}).addTo(gCirc));
     L.marker([c[1], c[2]], {title: `${c[0]} : ${STATUT[c[6]].toLowerCase()}`, icon: L.divIcon({className: '', iconSize: [14, 14], html: `<div class="circ ${c[6]}"></div>`})}).on('click', () => ouvrirCircuit(c)).addTo(gCirc);
   }
-  lister(f);
+  surligner(); legender(); lister(f);
 }
 function lister(f) {
   const vue = carte.getBounds(), k = $('tri').value;
@@ -191,9 +236,7 @@ function fermer() {
 const aller = p => `https://www.google.com/maps/dir/?api=1&destination=${p[0]},${p[1]}`;
 function ouvrir(r) {
   memoriser(); choisie = r; gSel.clearLayers();
-  L.polyline(r.pts, {renderer: toile, color: css('--text'), weight: 11, opacity: .35, interactive: false}).addTo(gSel);
-  L.circleMarker(r.pts[0], {renderer: toile, radius: 6, color: '#fff', weight: 2, fillColor: '#1c1d21', fillOpacity: 1}).bindTooltip('Départ').addTo(gSel);
-  const parts = [['Serrés, moins de 30 m de rayon', r.serres, '--n3'], ['Moyens, 30 à 70 m', r.moyens, '--n2'], ['Amples, 70 à 150 m', r.larges, '--n1']];
+  const parts = [r.serres, r.moyens, r.larges].map((n, i) => [TYPES[i][0], n, TYPES[i][1]]);
   const haut = Math.max(0, ...r.cols.map(c => c[1])), al = [];
   if (r.hiver) al.push('Fermeture hivernale signalée.'); else if (haut >= 1500) al.push(`Passage à ${nb(haut)} m : la route peut être fermée l'hiver.`);
   if (r.moto) al.push('Restriction aux motos signalée à certaines périodes : vérifiez la réglementation locale.');
@@ -203,14 +246,17 @@ function ouvrir(r) {
     <div><b>${nb(r.n / r.km, 1)}</b>virages par km</div><div><b>${r.ep}</b>épingles</div>${r.rang ? `<div><b>${r.rang === 1 ? '1re' : nb(r.rang) + 'e'}</b>de la région</div>` : ''}</div>
     <div class="barre">${parts.filter(p => p[1]).map(p => `<i style="flex:${p[1]};background:var(${p[2]})"></i>`).join('')}</div>
     <div class="leg">${parts.map(p => `<span><i style="background:var(${p[2]})"></i>${p[0]} : ${p[1]}</span>`).join('')}</div>
+    <fieldset class="choix"><legend>Colorer la route par</legend>${[['virages', 'type de virage'], ['note', 'note']].map(o => `<label><input type="radio" name="couleur" value="${o[0]}"${couleur === o[0] ? ' checked' : ''}>${o[1]}</label>`).join('')}</fieldset>
     ${r.cols.length ? `<p>Cols : ${r.cols.map(c => esc(c[0]) + (c[1] ? ` (${nb(c[1])} m)` : '')).join(', ')}</p>` : ''}
     ${al.map(a => `<p class="alerte">${esc(a)}</p>`).join('')}
     <div class="actions"><button class="btn fort" id="gpx" type="button">Télécharger le GPX</button><a class="btn" target="_blank" rel="noopener" href="${aller(r.pts[0])}">Aller au départ</a><a class="btn" target="_blank" rel="noopener" href="${aller(r.pts.at(-1))}">Aller à l'autre bout</a></div>`);
   $('gpx').onclick = () => gpx(r);
-  carte.fitBounds(r.bornes, {padding: [40, 40], maxZoom: 14});
+  document.querySelectorAll('[name=couleur]').forEach(e => e.onchange = () => { couleur = e.value; try { localStorage.setItem('virages.couleur', couleur); } catch {} dessiner(); });
+  dessiner();
+  carte.fitBounds(r.bornes, {padding: [40, 40], maxZoom: 16});
 }
 function ouvrirCircuit(c) {
-  memoriser(); choisie = null; gSel.clearLayers(); carte.setView([c[1], c[2]], 14);
+  memoriser(); choisie = null; gSel.clearLayers(); carte.setView([c[1], c[2]], 14); dessiner();
   montrer(`<h2>${esc(c[0])}</h2><div class="d">Circuit asphalté, ${esc(D.departements[c[3]])}</div>
     <p class="alerte"><b>${STATUT[c[6]]}.</b> ${esc(c[7])}${c[8] ? ` <a href="${esc(c[8])}" target="_blank" rel="noopener" style="color:var(--accent)">Source</a>` : ''}</p>
     <p class="d">Vérifié en ligne le ${new Date(D.circuits_verifies).toLocaleDateString('fr-FR')}, sans contact direct avec le circuit. Dates, tarifs, niveau exigé et limite de bruit changent : confirmez avant de partir.</p>

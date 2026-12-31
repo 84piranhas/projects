@@ -212,7 +212,9 @@ def mesurer(lot):
             if sum(l for w, l in lg.items() if tags[w][6]) > 0.4 * tot: continue     # chaussées séparées
             sens = [z[4] for z in v]
             sections.append(dict(souple=f < 1,
-                x=xi[A:B+1], y=yi[A:B+1], km=long_km, n=len(v), angle=sum(min(z[2], 180) for z in v),
+                x=xi[A:B+1], y=yi[A:B+1], km=long_km,
+            virages=[(z[0] - A, z[1] - A, 0 if z[3] < 30 else 1 if z[3] < 70 else 2) for z in v],   # début, fin (pas de 10 m), type
+                n=len(v), angle=sum(min(z[2], 180) for z in v),
                 epingles=sum(z[2] >= 130 and z[3] < 30 for z in v), serres=sum(z[3] < 30 for z in v),
                 moyens=sum(30 <= z[3] < 70 for z in v), larges=sum(z[3] >= 70 for z in v),
                 alterne=sum(p != q for p, q in zip(sens, sens[1:])) / max(1, len(v) - 1),

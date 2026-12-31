@@ -76,6 +76,23 @@ def polyligne(lat, lon):
             out.append(chr(v + 63))
     return ''.join(out)
 
+def positions(s, c):
+    """Virages le long du tracé simplifié c, en unités de 5 m : total, puis (écart depuis le précédent, longueur * 3 + type)."""
+    pts = np.column_stack((s['x'], s['y'])); garde, i = [], 0
+    for p in c:                                              # les sommets simplifiés sont des points d'origine
+        while not np.array_equal(pts[i], p): i += 1
+        garde.append(i)
+    arc = np.interp(np.arange(len(pts)), garde, np.r_[0, np.cumsum(np.hypot(*np.diff(c, axis=0).T))])
+    q = np.round(arc / 5).astype(int); n = len(pts) - 1; val, fin = [int(q[-1])], 0
+    for d, f, t in s['virages']:
+        d, f = max(int(q[min(d, n)]), fin), int(q[min(f, n)]); f = max(f, d + 1)
+        val += [d - fin, (f - d) * 3 + t]; fin = f
+    out = []
+    for v in val:
+        while v >= 32: out.append(chr((32 | (v & 31)) + 63)); v >>= 5
+        out.append(chr(v + 63))
+    return ''.join(out)
+
 routes = []
 for s in S:
     mx, my = s['x'][len(s['x'])//2], s['y'][len(s['y'])//2]
@@ -97,7 +114,7 @@ for s in S:
     petite = est_petite(s)
     routes.append(dict(note=note(s), dep=d['code'], reg=d['region'], ref=' · '.join(refs), nom=nom, a=a, b=b, km=s['km'], n=s['n'],
         ep=s['epingles'], serres=s['serres'], moyens=s['moyens'], larges=s['larges'], cols=pc, petite=petite,
-        hiver=s['hiver'] > 0.1, moto=s['moto'] > 0.02, trace=polyligne(lat, lon), s=s))
+        hiver=s['hiver'] > 0.1, moto=s['moto'] > 0.02, trace=polyligne(lat, lon), virages=positions(s, c), s=s))
 routes.sort(key=lambda r: -r['note'])
 rang = collections.Counter()
 for r in routes:
@@ -167,7 +184,7 @@ SORTIE.mkdir(exist_ok=True)
 json.dump(dict(date=sys.argv[3] if len(sys.argv) > 3 else '', analyse=round(src['km']), regions=REGIONS,
     departements={d['properties']['code']: d['properties']['nom'] for d in deps},
     routes=[[round(r['note']), r['dep'], r['reg'], r['ref'], r['nom'], r['a'], r['b'], round(r['km'], 1), r['n'], r['ep'], r['serres'], r['moyens'], r['larges'],
-             r['cols'], int(r['petite']) | r['hiver'] << 1 | r['moto'] << 2 | r['s']['souple'] << 3, r.get('rang', 0), r['trace']] for r in routes],
+             r['cols'], int(r['petite']) | r['hiver'] << 1 | r['moto'] << 2 | r['s']['souple'] << 3, r.get('rang', 0), r['trace'], r['virages']] for r in routes],
     zones=[[z['nom'], z['dep'], z['reg'], z['lat'], z['lon'], z['n'], z['km'], z['routes']] for z in zones], circuits=circuits, circuits_verifies=liste['verifie']),
     open(SORTIE / 'routes.json', 'w'), ensure_ascii=False, separators=(',', ':'), default=int)
 
