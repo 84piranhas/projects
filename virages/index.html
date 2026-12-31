@@ -176,11 +176,21 @@ function lister(f) {
     return b;
   }));
 }
-function montrer(html) { $('recherche').hidden = true; $('fiche').hidden = false; $('fiche').innerHTML = '<button class="btn" id="fermer" type="button">← Liste</button>' + html; $('fermer').onclick = fermer; $('defile').scrollTop = 0; replier(false); }
-function fermer() { choisie = null; gSel.clearLayers(); $('recherche').hidden = false; $('fiche').hidden = true; }
+function montrer(html) { $('recherche').hidden = true; $('fiche').hidden = false; $('fiche').innerHTML = '<button class="btn" id="fermer" type="button">← Liste</button>' + html; $('fermer').onclick = fermer; defileurs().forEach(e => e.scrollTop = 0); replier(false); }
+// La vue d'avant la fiche (carte et défilement de la liste) est mémorisée à l'ouverture, puis rétablie au retour.
+let avant = null;
+const defileurs = () => [$('defile'), document.querySelector('aside')];
+function memoriser() { avant ??= {centre: carte.getCenter(), zoom: carte.getZoom(), haut: defileurs().map(e => e.scrollTop)}; }
+function fermer() {
+  choisie = null; gSel.clearLayers(); $('recherche').hidden = false; $('fiche').hidden = true;
+  if (!avant) return;
+  const v = avant; avant = null;
+  carte.stop().setView(v.centre, v.zoom, {animate: false}); dessiner();
+  defileurs().forEach((e, i) => e.scrollTop = v.haut[i]);
+}
 const aller = p => `https://www.google.com/maps/dir/?api=1&destination=${p[0]},${p[1]}`;
 function ouvrir(r) {
-  choisie = r; gSel.clearLayers();
+  memoriser(); choisie = r; gSel.clearLayers();
   L.polyline(r.pts, {renderer: toile, color: css('--text'), weight: 11, opacity: .35, interactive: false}).addTo(gSel);
   L.circleMarker(r.pts[0], {radius: 6, color: '#fff', weight: 2, fillColor: '#1c1d21', fillOpacity: 1}).bindTooltip('Départ').addTo(gSel);
   const parts = [['Serrés, moins de 30 m de rayon', r.serres, '--n3'], ['Moyens, 30 à 70 m', r.moyens, '--n2'], ['Amples, 70 à 150 m', r.larges, '--n1']];
@@ -199,7 +209,7 @@ function ouvrir(r) {
   $('gpx').onclick = () => gpx(r);
 }
 function ouvrirCircuit(c) {
-  choisie = null; gSel.clearLayers(); carte.setView([c[1], c[2]], 14);
+  memoriser(); choisie = null; gSel.clearLayers(); carte.setView([c[1], c[2]], 14);
   montrer(`<h2>${esc(c[0])}</h2><div class="d">Circuit asphalté, ${esc(D.departements[c[3]])}</div>
     <p class="alerte"><b>${STATUT[c[6]]}.</b> ${esc(c[7])}${c[8] ? ` <a href="${esc(c[8])}" target="_blank" rel="noopener" style="color:var(--accent)">Source</a>` : ''}</p>
     <p class="d">Vérifié en ligne le ${new Date(D.circuits_verifies).toLocaleDateString('fr-FR')}, sans contact direct avec le circuit. Dates, tarifs, niveau exigé et limite de bruit changent : confirmez avant de partir.</p>
