@@ -22,6 +22,13 @@ circuits asphaltés. Site statique : `index.html` lit `data/routes.json`, calcul
 
 Témoin : la route des 17 tournants (D 91, Yvelines) doit sortir première d'Île-de-France, sans règle particulière.
 
+## Relief
+
+`relief.py` complète `data/routes.json` après `publier.py` : un point tous les 30 m, ponts et tunnels interpolés, lissage, ondulations de moins
+de 4 m ignorées. Les points sont demandés par carreaux de 5 km, car le service de l'IGN perd en précision quand ils sont dispersés. Contrôles :
+17 tournants 63 m, Alpe d'Huez (La Garde – Huez) +636 m, Iseran 2 764 m. Une pente de plus de 25 % sur 100 m fait écarter la mesure.
+Le relief ne compte pas dans la note.
+
 ## Limites
 
 La note ne connaît ni l'état du bitume, ni le trafic, ni le paysage. Le nombre de virages dépend de la
@@ -39,6 +46,12 @@ curl -L https://etalab-datasets.geo.data.gouv.fr/contours-administratifs/latest/
 ./extraire.sh travail
 venv/bin/python detecter.py travail
 venv/bin/python publier.py travail travail/departements.geojson AAAA-MM-JJ
+```
+
+Relief (altitudes IGN, RGE ALTI, environ 45 minutes à 4 requêtes par seconde ; reprise possible) :
+
+```bash
+venv/bin/python relief.py travail
 ```
 
 Environ 5 Go à télécharger, puis moins de 5 minutes de calcul. Supprimer `travail/graphe.pkl` après une mise à jour des données.

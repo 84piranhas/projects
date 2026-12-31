@@ -52,6 +52,8 @@ details{padding:12px 18px 18px;font-size:12.5px;color:var(--muted)}summary{curso
 .circ.non{background:#8b8e96;transform:rotate(45deg) scale(.7)}
 .choix{border:0;padding:0;margin:14px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:13px}
 .choix legend{float:left;color:var(--muted);padding:0}.choix label{display:flex;gap:5px;align-items:center;cursor:pointer}.choix input{accent-color:var(--accent);margin:0}
+.profil{margin:16px 0 0}.profil .hautbas{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);min-height:18px}
+.profil svg{display:block;width:100%;height:76px;margin:4px 0;touch-action:pan-y;cursor:crosshair}.profil b{color:var(--text)}
 #bascule{display:none}
 @media (max-width:760px){
  #carte{inset:0 0 45vh 0}aside{inset:auto 0 0 0;width:auto;height:45vh;border-right:0;border-top:1px solid var(--line)}
@@ -78,7 +80,8 @@ details{padding:12px 18px 18px;font-size:12.5px;color:var(--muted)}summary{curso
         <label>Région<select id="region"><option value="">Toute la France</option></select></label>
         <label>Style de virages<select id="style"><option value="">Tous</option><option value="F">Amples, fluides</option><option value="M">Mixtes</option><option value="T">Serrés, techniques</option></select></label>
         <label>Longueur<select id="long"><option value="0">Toutes</option><option value="3">3 km et plus</option><option value="8">8 km et plus</option><option value="15">15 km et plus</option></select></label>
-        <label>Classer par<select id="tri"><option value="note">Note</option><option value="n">Nombre de virages</option><option value="km">Longueur</option></select></label>
+        <label>Classer par<select id="tri"><option value="note">Note</option><option value="n">Nombre de virages</option><option value="km">Longueur</option><option value="haut">Altitude maximale</option><option value="deniv">Dénivelé</option></select></label>
+        <label style="grid-column:1/-1">Relief<select id="relief"><option value="">Tous</option><option value="P">Plat</option><option value="V">Vallonné</option><option value="M">Pentu, type col</option></select></label>
         <label class="case"><input type="checkbox" id="petites"> Ajouter les petites routes locales, souvent étroites</label>
         <label class="case"><input type="checkbox" id="circuits" checked> Circuits asphaltés</label>
       </div>
@@ -91,8 +94,9 @@ details{padding:12px 18px 18px;font-size:12.5px;color:var(--muted)}summary{curso
       <p id="methode"></p>
       <p>Une courbe compte comme virage si son rayon passe sous 150 m et si la route tourne d'au moins 25°. Autoroutes, voies privées, routes non revêtues et angles de carrefour sont exclus ; les virages en zone bâtie ne comptent pas.</p>
       <p>La note sur 100 combine le nombre de virages par kilomètre (45), la longueur (25), l'ampleur des virages (20) et l'enchaînement gauche-droite (10). Dans les régions de plaine, un seuil plus souple complète la sélection.</p>
+      <p>Le relief ne compte pas dans la note. Les altitudes viennent du modèle de terrain de l'IGN, lissé et interpolé sur les ponts et tunnels : les dénivelés sont approximatifs. « Plat » veut dire moins de 25 m de montée et descente par km, « pentu » 50 m et plus.</p>
       <p>Ce que la note ignore : l'état du bitume, les gravillons, le trafic, la visibilité et le paysage. Les tracés viennent d'OpenStreetMap et peuvent contenir des erreurs. Vérifiez sur place les fermetures, les limitations et les interdictions aux motos.</p>
-      <p>© contributeurs <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL), contours IGN / Etalab.</p>
+      <p>© contributeurs <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL), contours IGN / Etalab, altitudes IGN (RGE ALTI).</p>
     </details>
   </div>
 </aside>
@@ -133,9 +137,11 @@ const trajet = r => r.a === r.b ? 'Près ' + de(r.a) : r.a + ' – ' + r.b;
 fetch('data/routes.json').then(r => { if (!r.ok) throw Error(r.status); return r.json(); }).then(d => {
   D = d;
   R = d.routes.map((r, i) => {
-    const [note, dep, reg, ref, nom, a, b, km, n, ep, serres, moyens, larges, cols, drap, rang, trace, codeVir] = r;
+    const [note, dep, reg, ref, nom, a, b, km, n, ep, serres, moyens, larges, cols, drap, rang, trace, codeVir, relief] = r;
+    const [bas, haut, plus, moins, profil] = relief || [];
     const pts = decoder(trace);
-    return {i, note, dep, reg, ref, nom, a, b, km, n, ep, serres, moyens, larges, cols, rang, pts, codeVir, petite: drap & 1, hiver: drap & 2, moto: drap & 4,
+    return {i, note, dep, reg, ref, nom, a, b, km, n, ep, serres, moyens, larges, cols, rang, pts, codeVir, bas, haut: haut ?? 0, plus, moins, codeProfil: profil, deniv: Math.max(plus ?? 0, moins ?? 0),
+      relief: !relief ? '' : (plus + moins) / km < 25 ? 'P' : (plus + moins) / km < 50 ? 'V' : 'M', petite: drap & 1, hiver: drap & 2, moto: drap & 4,
       style: serres / n > .35 ? 'T' : larges / n > .28 ? 'F' : 'M', bornes: L.latLngBounds(pts)};
   });
   for (const [c, n] of Object.entries(d.regions).sort((x, y) => x[1].localeCompare(y[1], 'fr'))) $('region').add(new Option(n, c));
@@ -188,9 +194,34 @@ function surligner() {
   L.circleMarker(r.pts[0], {renderer: toile, radius: 6, color: '#fff', weight: 2, fillColor: '#1c1d21', fillOpacity: 1}).bindTooltip('Départ').addTo(gSel);
 }
 
+// Profil d'altitude de la route choisie, coloré comme la carte ; le survol montre l'endroit correspondant.
+let curseur = null;
+function profiler() {
+  const r = choisie, el = $('profil'); if (curseur) { curseur.remove(); curseur = null; }
+  if (!r || !el) return;
+  const alt = r.alt ??= (() => { let i = 0, v = 0; const o = [], t = r.codeProfil; while (i < t.length) { let n = 0, d = 0, c; do { c = t.charCodeAt(i++) - 63; n |= (c & 31) << d; d += 5; } while (c >= 32); o.push(v += n & 1 ? ~(n >> 1) : n >> 1); } return o; })();
+  const lo = Math.min(...alt), hi = Math.max(...alt), ampl = Math.max(80, hi - lo), base = lo - (ampl - (hi - lo)) / 2, n = alt.length - 1;
+  const a = f => { const i = Math.min(n - 1, Math.floor(f * n)); return alt[i] + (f * n - i) * (alt[i + 1] - alt[i]); };
+  const Y = z => 70 - (z - base) / ampl * 62, pt = f => (f * 300).toFixed(1) + ',' + Y(a(f)).toFixed(1);
+  const ligne = (d, f) => 'M' + [d, ...alt.map((_, i) => i / n).filter(x => x > d && x < f), f].map(pt).join('L');
+  const {s} = metres(r), L = s.at(-1), trait = (d, c, w) => `<path d="${d}" fill="none" stroke="var(${c})" stroke-width="${w}" vector-effect="non-scaling-stroke"/>`;
+  const groupes = ['', '', '']; if (couleur === 'virages') for (const [d, f, t] of virages(r)) groupes[t] += ligne(d / L, Math.min(1, f / L));
+  const repos = `<span>Relief depuis le départ : <b>+${nb(r.plus)} m</b> / <b>−${nb(r.moins)} m</b></span><span>${nb(r.bas)} à ${nb(r.haut)} m</span>`;
+  el.innerHTML = `<div class="hautbas" id="lecture">${repos}</div><svg viewBox="0 0 300 76" preserveAspectRatio="none" role="img" aria-label="Profil d'altitude, de ${r.bas} à ${r.haut} mètres"><path d="${ligne(0, 1)}L300,76L0,76Z" fill="var(--soft)"/>${trait(ligne(0, 1), '--text', 1.5)}${groupes.map((g, t) => g && trait(g, TYPES[t][1], 3.5)).join('')}<line id="fil" y1="0" y2="76" stroke="var(--muted)" vector-effect="non-scaling-stroke" visibility="hidden"/></svg><div class="hautbas"><span>Départ</span><span>${nb(r.km, 1)} km</span></div>`;
+  const svg = el.querySelector('svg'), fil = $('fil'), fin = () => { if (curseur) { curseur.remove(); curseur = null; } fil.setAttribute('visibility', 'hidden'); $('lecture').innerHTML = repos; };
+  svg.onpointermove = svg.onpointerdown = e => {
+    const b = svg.getBoundingClientRect(), f = Math.min(1, Math.max(0, (e.clientX - b.left) / b.width)), p = troncon(r, s, f * L, f * L)[0];
+    fil.setAttribute('x1', f * 300); fil.setAttribute('x2', f * 300); fil.setAttribute('visibility', 'visible');
+    $('lecture').innerHTML = `<span>À <b>${nb(f * r.km, 1)} km</b> du départ</span><span><b>${nb(Math.round(a(f)))} m</b></span>`;
+    if (curseur) curseur.setLatLng(p); else curseur = L_marque(p);
+  };
+  svg.onpointerleave = svg.onpointercancel = fin;
+}
+const L_marque = p => L.circleMarker(p, {renderer: toile, radius: 8, color: '#fff', weight: 3, fillColor: css('--circuit'), fillOpacity: 1, interactive: false}).addTo(carte);
+
 function garde(r) {
   const s = $('style').value;
-  return (!$('region').value || r.reg === $('region').value) && (!s || r.style === s) && r.km >= +$('long').value && ($('petites').checked || !r.petite);
+  return (!$('region').value || r.reg === $('region').value) && (!s || r.style === s) && r.km >= +$('long').value && (!$('relief').value || r.relief === $('relief').value) && ($('petites').checked || !r.petite);
 }
 function dessiner() {
   if (!D) return;
@@ -208,7 +239,7 @@ function dessiner() {
     if (z >= 12) c[5].forEach(t => L.polyline(decoder(t), {renderer: toile, color: css('--circuit'), weight: 3, interactive: false}).addTo(gCirc));
     L.marker([c[1], c[2]], {title: `${c[0]} : ${STATUT[c[6]].toLowerCase()}`, icon: L.divIcon({className: '', iconSize: [14, 14], html: `<div class="circ ${c[6]}"></div>`})}).on('click', () => ouvrirCircuit(c)).addTo(gCirc);
   }
-  surligner(); legender(); lister(f);
+  surligner(); legender(); profiler(); lister(f);
 }
 function lister(f) {
   const vue = carte.getBounds(), k = $('tri').value;
@@ -227,7 +258,7 @@ let avant = null;
 const defileurs = () => [$('defile'), document.querySelector('aside')];
 function memoriser() { avant ??= {centre: carte.getCenter(), zoom: carte.getZoom(), haut: defileurs().map(e => e.scrollTop)}; }
 function fermer() {
-  choisie = null; gSel.clearLayers(); $('recherche').hidden = false; $('fiche').hidden = true;
+  choisie = null; profiler(); gSel.clearLayers(); $('recherche').hidden = false; $('fiche').hidden = true;
   if (!avant) return;
   const v = avant; avant = null;
   carte.stop().setView(v.centre, v.zoom, {animate: false}); dessiner();
@@ -237,7 +268,7 @@ const aller = p => `https://www.google.com/maps/dir/?api=1&destination=${p[0]},$
 function ouvrir(r) {
   memoriser(); choisie = r; gSel.clearLayers();
   const parts = [r.serres, r.moyens, r.larges].map((n, i) => [TYPES[i][0], n, TYPES[i][1]]);
-  const haut = Math.max(0, ...r.cols.map(c => c[1])), al = [];
+  const haut = Math.max(r.haut, ...r.cols.map(c => c[1])), al = [];
   if (r.hiver) al.push('Fermeture hivernale signalée.'); else if (haut >= 1500) al.push(`Passage à ${nb(haut)} m : la route peut être fermée l'hiver.`);
   if (r.moto) al.push('Restriction aux motos signalée à certaines périodes : vérifiez la réglementation locale.');
   if (r.petite) al.push('Petite route locale, souvent étroite et parfois gravillonnée.');
@@ -247,6 +278,7 @@ function ouvrir(r) {
     <div><b>${nb(r.n / r.km, 1)}</b>virages par km</div><div><b>${r.ep}</b>épingles</div>${r.rang ? `<div><b>${r.rang === 1 ? '1re' : nb(r.rang) + 'e'}</b>de la région</div>` : ''}</div>
     <div class="barre">${parts.filter(p => p[1]).map(p => `<i style="flex:${p[1]};background:var(${p[2]})"></i>`).join('')}</div>
     <div class="leg">${parts.map(p => `<span><i style="background:var(${p[2]})"></i>${p[0]} : ${p[1]}</span>`).join('')}</div>
+    ${r.codeProfil ? `<div class="profil" id="profil"></div>` : '<p class="d">Relief non affiché : mesures incohérentes sur cette route.</p>'}
     <fieldset class="choix"><legend>Colorer la route par</legend>${[['virages', 'type de virage'], ['note', 'note']].map(o => `<label><input type="radio" name="couleur" value="${o[0]}"${couleur === o[0] ? ' checked' : ''}>${o[1]}</label>`).join('')}</fieldset>
     ${r.cols.length ? `<p>Cols : ${r.cols.map(c => esc(c[0]) + (c[1] ? ` (${nb(c[1])} m)` : '')).join(', ')}</p>` : ''}
     ${al.map(a => `<p class="alerte">${esc(a)}</p>`).join('')}
@@ -257,7 +289,7 @@ function ouvrir(r) {
   carte.fitBounds(r.bornes, {padding: [40, 40], maxZoom: 16});
 }
 function ouvrirCircuit(c) {
-  memoriser(); choisie = null; gSel.clearLayers(); carte.setView([c[1], c[2]], 14); dessiner();
+  memoriser(); choisie = null; profiler(); gSel.clearLayers(); carte.setView([c[1], c[2]], 14); dessiner();
   montrer(`<h2>${esc(c[0])}</h2><div class="d">Circuit asphalté, ${esc(D.departements[c[3]])}</div>
     <p class="alerte"><b>${STATUT[c[6]]}.</b> ${esc(c[7])}${c[8] ? ` <a href="${esc(c[8])}" target="_blank" rel="noopener" style="color:var(--accent)">Source</a>` : ''}</p>
     <p class="d">Vérifié en ligne le ${new Date(D.circuits_verifies).toLocaleDateString('fr-FR')}, sans contact direct avec le circuit. Dates, tarifs, niveau exigé et limite de bruit changent : confirmez avant de partir.</p>
@@ -271,7 +303,7 @@ function gpx(r) {
 }
 function replier(v) { document.body.classList.toggle('replie', v); $('bascule').textContent = v ? 'Ouvrir' : 'Réduire'; $('bascule').setAttribute('aria-expanded', !v); carte.invalidateSize(); }
 $('bascule').onclick = () => replier(!document.body.classList.contains('replie'));
-for (const id of ['style', 'long', 'tri', 'petites', 'circuits']) $(id).onchange = dessiner;
+for (const id of ['style', 'relief', 'long', 'tri', 'petites', 'circuits']) $(id).onchange = dessiner;
 $('region').onchange = () => {
   const b = L.latLngBounds([]); R.forEach(r => r.reg === $('region').value && b.extend(r.bornes));
   carte.fitBounds(b.isValid() ? b : [[41.3, -5.2], [51.1, 9.6]], {animate: false}); dessiner();
