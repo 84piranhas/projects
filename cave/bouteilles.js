@@ -262,6 +262,7 @@ const ICON = {
   move: svgIcon('<path d="M5 16h21M18 8l8 8-8 8"/>'),
   back: svgIcon('<path d="M11 7l-6 6 6 6M5 13h14a7 7 0 0 1 0 14h-5"/>'),
   trash: svgIcon('<path d="M6 9h20M12 9V5.500h8V9M8.500 9l1.200 18h12.600l1.200-18"/>'),
+  cal: svgIcon('<rect x="4" y="6" width="24" height="22" rx="2.500"/><path d="M4 13h24M10.500 3v6M21.500 3v6M11 20.500l3.500 3.500 6.500-7"/>'),
   search: svgIcon('<circle cx="14" cy="14" r="8.500"/><path d="M20.500 20.500L27.500 27.500"/>'),
   shelf: svgIcon('<path d="M3 27h26M8 27V14l1.500-3V5h3v6l1.500 3v13M18 27V14l1.500-3V5h3v6l1.500 3v13"/>'),
   gear: svgIcon('<path d="M4 9h13M24 9h4M4 23h4M15 23h13"/><circle cx="20.500" cy="9" r="3.500"/><circle cx="11.500" cy="23" r="3.500"/>'),

@@ -115,6 +115,11 @@
   .seg button + button { border-left: 1px solid var(--border); }
   .seg button[aria-pressed=true] { background: var(--dim); color: var(--text); font-weight: 600; }
   .seg :focus-visible { outline-offset: -3px; }
+  .due { display: flex; align-items: center; gap: 6px; overflow: auto hidden; scrollbar-width: none; white-space: nowrap; padding: 4px 16px; margin: 0 -16px 6px; font-size: 15px; color: var(--muted); }
+  .due button { min-height: 36px; padding: 4px 13px; border-radius: 99px; color: var(--text); flex: none; gap: 7px; }
+  .due button span { color: var(--muted); font-size: 14px; }
+  .due button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+  .due button[aria-pressed=true] span { color: inherit; font-weight: 400; }
   .notes { display: flex; gap: 6px 18px; flex-wrap: wrap; min-height: 24px; font-size: 15px; color: var(--muted); margin-bottom: 8px; }
   @media (max-width: 760px) {
     .tools { grid-template-columns: 1fr 1fr; }
@@ -148,6 +153,15 @@
   .item.add { color: var(--muted); }
   .item.add .ghost { width: 40px; height: 104px; display: grid; place-items: center; border: 2px dashed currentColor; border-bottom: 0; border-radius: 12px 12px 0 0; opacity: .6; }
   .item.add:hover .ghost { opacity: 1; color: var(--accent); }
+  /* étagères par échéance : une par année, côte à côte, larges comme leurs bouteilles */
+  .dues { display: flex; flex-wrap: wrap; gap: 18px 8px; margin-top: 16px; }
+  .dues .rayon { width: min(100%, calc(var(--n) * 108px)); margin: 0; }
+  .dues .rayon > header { white-space: nowrap; gap: 6px; }
+  .dues .rayon > header > .ic { display: none; }
+  .dues h2 { font-size: 16px; }
+  .dues .shelf { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+  .dues .empty { width: 100%; }
+  .wh .ic { width: 16px; height: 16px; vertical-align: -3px; margin-left: 5px; }
   .ready::after { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: 5px; vertical-align: 1px; }
   @media (max-width: 420px) { .shelf { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   @media (prefers-reduced-motion: reduce) { .item .stand { transition: none; } }
@@ -319,6 +333,7 @@
       <select id="fFood" aria-label="Filtrer par accord"></select>
       <div class="seg" id="viewSeg"></div>
     </div>
+    <div class="due" id="due" role="group" aria-label="Bouteilles à boire" hidden></div>
     <div class="notes" id="notes"></div>
     <div id="stock"></div>
   </main>
@@ -373,7 +388,7 @@ const KINDS = ['places', 'bottles', 'archive'];
 const DEFAULT_PLACES = [['p-frigo', 'Cave à vin', 'frigo'], ['p-apero', 'Placard apéritif', 'placard'], ['p-cuisine', 'Cuisine', 'cuisine'], ['p-cave', 'Cave', 'cave']];
 const blank = () => ({ places: Object.fromEntries(DEFAULT_PLACES.map(([id, name, type], i) => [id, { id, name, type, order: i + 1, m: 0 }])), bottles: {}, archive: {} });
 let state = blank();
-let ui = { tab: 'stock', view: localStorage.getItem(VIEW) || 'shelf', place: '', q: '', fam: '', food: '', ready: false, arch: '' };
+let ui = { tab: 'stock', view: localStorage.getItem(VIEW) || 'shelf', place: '', q: '', fam: '', food: '', due: '', arch: '' };
 
 const str = (v, n) => typeof v === 'string' || typeof v === 'number' ? String(v).trim().slice(0, n) : '';
 const int = (v, a, b) => { const n = Math.round(Number(v)); return v !== '' && v != null && n >= a && n <= b ? n : 0; };
@@ -534,6 +549,8 @@ function age(b) {
   return { k: 'ready', t: b.to ? `À boire d'ici ${b.to}` : 'Prête à boire' };
 }
 const isReady = b => { const a = age(b); return !!a && a.k !== 'wait'; };
+// Échéance choisie : « now » = à boire maintenant, une année = tout ce qu'il faut avoir bu cette année-là au plus tard.
+const inDue = b => !ui.due || (ui.due === 'now' ? isReady(b) : !!b.to && b.to <= +ui.due);
 const lacks = b => !b.price || !b.food.length;
 const hay = b => norm([b.name, b.vintage || '', b.region, kindText(b), b.food.join(' '), b.pairing, b.note, b.about, b.level ? 'entamée ' + LEVELS[b.level] : ''].join(' '));
 
@@ -545,11 +562,12 @@ function inFam(b, f) {
   if (f.startsWith('t:')) return b.type === f.slice(2);
   return f === 'champagne' ? b.type === f : b.color === f && b.type !== 'champagne';
 }
-function matches(b) {
+function matchesRest(b) {      // tous les filtres, sauf l'échéance
   const words = norm(ui.q).split(' ').filter(Boolean), h = words.length ? hay(b) : '';
-  return inFam(b, ui.fam) && (!ui.food || b.food.includes(ui.food)) && (!ui.ready || isReady(b)) && words.every(w => h.includes(w));
+  return inFam(b, ui.fam) && (!ui.food || b.food.includes(ui.food)) && words.every(w => h.includes(w));
 }
-const filtering = () => !!(ui.q.trim() || ui.fam || ui.food || ui.ready);
+const matches = b => matchesRest(b) && inDue(b);
+const filtering = () => !!(ui.q.trim() || ui.fam || ui.food || ui.due);
 
 /* ---------- rendu ---------- */
 function render() {
@@ -579,32 +597,50 @@ function render() {
 }
 
 const levelText = b => b.level ? (b.qty > 1 ? 'dont une ' : '') + LEVELS[b.level] : '';
-const item = b => `<button class="item" data-act="open" data-id="${b.id}" aria-label="${esc([b.name, b.vintage || '', kindText(b), pl(b.qty, 'bouteille'), levelText(b)].filter(Boolean).join(', '))}">
+const item = (b, spot) => `<button class="item" data-act="open" data-id="${b.id}" aria-label="${esc([b.name, b.vintage || '', kindText(b), pl(b.qty, 'bouteille'), levelText(b), spot && spot.name].filter(Boolean).join(', '))}">
   <span class="stand">${bottle(b.type, b.color).repeat(Math.min(3, b.qty) - 1) + bottle(b.type, b.color, b.level)}</span>${b.qty > 1 ? `<span class="qty num${b.level ? ' aside' : ''}">${b.qty}</span>` : ''}
-  <span class="cap"><span class="nm">${esc(b.name)}</span><span class="vt num${isReady(b) ? ' ready' : ''}">${b.vintage || (TYPES[b.type].fam === 'vin' ? '' : esc(TYPES[b.type].short || TYPES[b.type].label))}</span></span></button>`;
+  <span class="cap"><span class="nm">${esc(b.name)}</span><span class="vt num${isReady(b) ? ' ready' : ''}">${b.vintage || (TYPES[b.type].fam === 'vin' ? '' : esc(TYPES[b.type].short || TYPES[b.type].label))}${spot ? `<span class="wh" title="${esc(spot.name)}">${PLACE_TYPES[spot.type].icon}</span>` : ''}</span></span></button>`;
 
-const line = b => `<div class="row">${bottle(b.type, b.color, b.level)}
+const line = (b, spot) => `<div class="row">${bottle(b.type, b.color, b.level)}
   <button class="main" data-act="open" data-id="${b.id}"><b>${esc(b.name)}</b>${b.vintage ? ` <span class="num">${b.vintage}</span>` : ''}
-    <span class="meta">${esc([b.region && !norm(b.name).includes(norm(b.region)) ? b.region : kindText(b), PRICES[b.price], b.food.slice(0, 3).join(', ')].filter(Boolean).join(' · '))}</span></button>
+    <span class="meta">${esc([spot && spot.name, b.region && !norm(b.name).includes(norm(b.region)) ? b.region : kindText(b), PRICES[b.price], b.food.slice(0, 3).join(', ')].filter(Boolean).join(' · '))}</span></button>
   <div class="step"><button data-act="out" data-id="${b.id}" aria-label="Sortir une bouteille de ${esc(b.name)}">${ICON.minus}</button><output class="num">${b.qty}</output><button data-act="more" data-id="${b.id}" aria-label="Ajouter une bouteille de ${esc(b.name)}">${ICON.plus}</button></div></div>`;
 
+function renderDue(pool) {
+  const y = new Date().getFullYear(), box = $('#due'), x = box.scrollLeft, now = count(pool.filter(isReady));
+  // une année par échéance présente ; ce qui est dépassé compte pour l'année en cours
+  const years = [...new Set([...pool.filter(b => b.to).map(b => Math.max(b.to, y)), ...(+ui.due ? [+ui.due] : [])])].sort((a, b) => a - b);
+  const chip = (k, text, n, say) => `<button class="num" data-act="due" data-id="${k}" aria-pressed="${ui.due === String(k)}" aria-label="${say}, ${pl(n, 'bouteille')}">${text}<span>${n}</span></button>`;
+  box.hidden = !now && !years.length && !ui.due;
+  box.innerHTML = 'À boire' + chip('now', 'maintenant', now, 'À boire maintenant')
+    + (years.length ? 'd\'ici' + years.map(k => chip(k, k, count(pool.filter(b => b.to && b.to <= k)), `À boire d'ici ${k}`)).join('') : '');
+  box.scrollLeft = x;
+}
+// Une étagère par échéance, de la plus urgente à la plus lointaine ; les vins sans date limite viennent à la fin.
+function dueSections(list) {
+  const y = new Date().getFullYear(), groups = new Map();
+  for (const b of list) { const k = !b.to ? Infinity : b.to < y ? 0 : b.to; groups.set(k, [...(groups.get(k) || []), b]); }
+  return [...groups].sort((a, b) => a[0] - b[0]).map(([k, l]) => ({ p: { id: '', icon: ICON.cal, name: k === 0 ? 'Sans attendre' : k === Infinity ? 'Sans date' : `D'ici ${k}` }, list: l }));
+}
 function renderStock() {
   const all = live('bottles'), hits = all.filter(matches).sort(byKind), known = new Set(places().map(p => p.id));
-  const miss = all.filter(lacks).length, ready = all.filter(isReady);
+  const miss = all.filter(lacks).length, here = b => !ui.place || b.place === ui.place;
+  renderDue(all.filter(b => here(b) && matchesRest(b)));
   $('#notes').innerHTML = [
-    filtering() ? `<span class="num">${hits.length ? pl(count(hits.filter(b => !ui.place || b.place === ui.place)), 'bouteille') + ' sur ' + count(all) : 'Aucun résultat'}</span><button class="link" data-act="clear">Tout afficher</button>` : '',
-    ready.length && !ui.ready ? `<button class="link num" data-act="ready">${count(ready)} à boire</button>` : '',
+    filtering() ? `<span class="num">${hits.length ? pl(count(hits.filter(here)), 'bouteille') + ' sur ' + count(all) : 'Aucun résultat'}</span><button class="link" data-act="clear">Tout afficher</button>` : '',
     miss && !filtering() ? `<button class="link num" data-act="fiches">${pl(miss, 'fiche')} à compléter</button>` : '',
   ].filter(Boolean).join('');
   const sections = places().filter(p => !ui.place || p.id === ui.place).map(p => ({ p, list: hits.filter(b => b.place === p.id) }));
   const orphans = hits.filter(b => !known.has(b.place));
   if (orphans.length && !ui.place) sections.push({ p: { id: '', name: 'Sans emplacement', type: 'etagere' }, list: orphans });
-  const shown = filtering() ? sections.filter(s => s.list.length) : sections;
-  $('#stock').innerHTML = shown.map(({ p, list }) => `<section class="rayon"><header>${PLACE_TYPES[p.type].icon}<h2>${esc(p.name)}</h2><span class="n num">${count(list) || ''}</span><span class="sp"></span>
+  const shown = ui.due ? dueSections(hits.filter(here)) : filtering() ? sections.filter(s => s.list.length) : sections;
+  const spot = b => (ui.due && !ui.place && get('places', b.place)) || null;
+  $('#stock').className = ui.due && ui.view === 'shelf' ? 'dues' : '';
+  $('#stock').innerHTML = shown.map(({ p, list }) => `<section class="rayon" style="--n:${list.length}"><header>${p.icon || PLACE_TYPES[p.type].icon}<h2>${esc(p.name)}</h2><span class="n num">${ui.due && list.length < 2 ? '' : count(list) || ''}</span><span class="sp"></span>
     ${p.id ? `${list.length ? `<button class="ghost icon" data-act="add" data-id="${p.id}" aria-label="Ajouter une bouteille dans ${esc(p.name)}" title="Ajouter ici">${ICON.plus}</button>` : ''}<button class="ghost icon" data-act="editplace" data-id="${p.id}" aria-label="Modifier l'emplacement ${esc(p.name)}" title="Modifier l'emplacement">${ICON.pencil}</button>` : ''}</header>`
     + (ui.view === 'list'
-      ? `<div class="rows">${list.map(line).join('') || `<div class="row"><span></span><span class="meta">Aucune bouteille ici.</span><button data-act="add" data-id="${p.id}">Ajouter</button></div>`}</div>`
-      : `<div class="shelf">${list.map(item).join('')}${p.id && !list.length ? `<button class="item add" data-act="add" data-id="${p.id}" aria-label="Ajouter une bouteille dans ${esc(p.name)}"><span class="stand"><span class="ghost">${ICON.plus}</span></span><span class="cap">Ajouter</span></button>` : ''}</div>`)
+      ? `<div class="rows">${list.map(b => line(b, spot(b))).join('') || `<div class="row"><span></span><span class="meta">Aucune bouteille ici.</span><button data-act="add" data-id="${p.id}">Ajouter</button></div>`}</div>`
+      : `<div class="shelf">${list.map(b => item(b, spot(b))).join('')}${p.id && !list.length ? `<button class="item add" data-act="add" data-id="${p.id}" aria-label="Ajouter une bouteille dans ${esc(p.name)}"><span class="stand"><span class="ghost">${ICON.plus}</span></span><span class="cap">Ajouter</span></button>` : ''}</div>`)
     + `</section>`).join('') || `<div class="empty"><p>${filtering() ? 'Aucune bouteille ne correspond à cette recherche.' : 'Créez un premier emplacement pour ranger vos bouteilles.'}</p></div>`;
 }
 
@@ -1008,13 +1044,13 @@ const ACT = {
   place: id => { ui.place = ui.place === id ? '' : id; render(); },
   newplace: () => openPlace(), editplace: openPlace, delplace: deletePlace,
   view: id => { ui.view = id; localStorage.setItem(VIEW, id); render(); },
-  clear: () => { ui.q = ui.fam = ui.food = ''; ui.ready = false; $('#q').value = ''; render(); },
-  ready: () => { ui.ready = true; render(); },
+  clear: () => { ui.q = ui.fam = ui.food = ui.due = ''; $('#q').value = ''; render(); },
+  due: id => { ui.due = ui.due === id ? '' : id; renderStock(); },
   arch: id => { ui.arch = id; render(); },
   aloved: id => change(() => { const a = get('archive', id); a.loved = !a.loved; }), agift: id => change(() => { const a = get('archive', id); a.gift = !a.gift; }),
   aback: id => { const a = get('archive', id), home = get('places', a.b.place) || places()[0]; if (!home) return toast('Créez d\'abord un emplacement.'); change(() => { put(structuredClone(a.b), home.id, a.b.qty); drop('archive', id); }, `De retour en stock : ${home.name}`); },
   adel: id => change(() => drop('archive', id), 'Effacée de l\'archive'),
-  seetype: id => { Object.assign(ui, { tab: 'stock', place: '', q: '', food: '', ready: false, fam: 't:' + id }); $('#q').value = ''; render(); scrollTo(0, 0); },
+  seetype: id => { Object.assign(ui, { tab: 'stock', place: '', q: '', food: '', due: '', fam: 't:' + id }); $('#q').value = ''; render(); scrollTo(0, 0); },
   copyask: () => copyText(askText(live('bottles').filter(lacks).sort(byKind)), $('#fText')),
   list: () => openList('', $('#dlgEdit').open ? radio('ePlace') : ui.place), copyphotos: () => copyText(askPhotos(), $('#lText')),
   export: exportFile, import: () => $('#fileImport').click(),
