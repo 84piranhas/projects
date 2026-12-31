@@ -192,10 +192,15 @@ def mesurer(lot):
         cel = pts[:m*10].reshape(m, 10).sum(1)
         for f, a, b in [(f, a, b) for f in (1, SOUPLE) for a, b in ruzzo(cel - f * SEUIL / 10)]:
             if (b - a) * 100 < L_MIN: continue
-            A, B = a * 10, b * 10
-            v = [z for z in vir if z[0] >= A and z[1] <= B + 1]
+            # Un virage à cheval sur une limite appartient à la section : on l'étend pour le contenir en entier.
+            v = [z for z in vir if z[1] > a * 10 and z[0] < b * 10]
+            A = min([a * 10] + [z[0] for z in v]); B = max([b * 10] + [z[1] for z in v])
+            long_km = (B - A) * PAS / 1000
             if len(v) < 6: continue
-            if (b - a) < 20 and sum(min(z[2], 180) for z in v) / ((b - a) / 10) < f * DENSE: continue
+            # Section courte : exigence de densité, avec ou sans les virages de bord (ils ne doivent pas l'éliminer).
+            somme = lambda vs: sum(min(z[2], 180) for z in vs)
+            coeur = somme(z for z in v if z[0] >= a * 10 and z[1] <= b * 10 + 1) / ((b - a) / 10)
+            if (b - a) < 20 and max(coeur, somme(v) / long_km) < f * DENSE: continue
             dans = (s >= A * PAS - 1) & (s <= B * PAS + 1)
             lg = collections.Counter(); ds = np.r_[np.diff(s), 0]
             for w, l in zip(qui[dans], ds[dans]): lg[w] += l
@@ -207,7 +212,7 @@ def mesurer(lot):
             if sum(l for w, l in lg.items() if tags[w][6]) > 0.4 * tot: continue     # chaussées séparées
             sens = [z[4] for z in v]
             sections.append(dict(souple=f < 1,
-                x=xi[A:B+1], y=yi[A:B+1], km=(b - a) / 10, n=len(v), angle=sum(min(z[2], 180) for z in v),
+                x=xi[A:B+1], y=yi[A:B+1], km=long_km, n=len(v), angle=sum(min(z[2], 180) for z in v),
                 epingles=sum(z[2] >= 130 and z[3] < 30 for z in v), serres=sum(z[3] < 30 for z in v),
                 moyens=sum(30 <= z[3] < 70 for z in v), larges=sum(z[3] >= 70 for z in v),
                 alterne=sum(p != q for p, q in zip(sens, sens[1:])) / max(1, len(v) - 1),

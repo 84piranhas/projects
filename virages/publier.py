@@ -59,6 +59,13 @@ def note(s):
     e = 10 * s['alterne']
     return v + l + a + e - 40 * s['ville'] - 6 * (s['etroit'] > 0.5)
 
+def est_petite(s):
+    return s['classes'][0][0] in ('unclassified', 'road') and not any(n and l > 200 * s['km'] for n, l in s['refs'])
+def retenue(s): return note(s) >= (32 if s['souple'] else 40) and not (est_petite(s) and s['km'] < 1.495)
+S = [s for s in S if retenue(s)]
+# Une section au seuil souple n'est écartée que par une section stricte réellement publiée.
+strictes = cKDTree(np.vstack([np.column_stack((s['x'], s['y']))[::5] for s in S if not s['souple']]))
+
 def polyligne(lat, lon):
     out = []
     for serie in (np.column_stack((lat, lon)),):
@@ -69,7 +76,6 @@ def polyligne(lat, lon):
             out.append(chr(v + 63))
     return ''.join(out)
 
-strictes = cKDTree(np.vstack([np.column_stack((s['x'], s['y']))[::5] for s in S if not s['souple']]))
 routes = []
 for s in S:
     mx, my = s['x'][len(s['x'])//2], s['y'][len(s['y'])//2]
@@ -88,11 +94,10 @@ for s in S:
     pc = sorted(pc.items(), key=lambda c: -c[1])[:4]
     g = shapely.simplify(shapely.linestrings(np.column_stack((s['x'], s['y']))), 2.5)
     c = shapely.get_coordinates(g); lon, lat = VERS_GPS(c[:, 0], c[:, 1])
-    petite = s['classes'][0][0] in ('unclassified', 'road') and not refs
+    petite = est_petite(s)
     routes.append(dict(note=note(s), dep=d['code'], reg=d['region'], ref=' · '.join(refs), nom=nom, a=a, b=b, km=s['km'], n=s['n'],
         ep=s['epingles'], serres=s['serres'], moyens=s['moyens'], larges=s['larges'], cols=pc, petite=petite,
         hiver=s['hiver'] > 0.1, moto=s['moto'] > 0.02, trace=polyligne(lat, lon), s=s))
-routes = [r for r in routes if r['note'] >= (32 if r['s']['souple'] else 40) and not (r['petite'] and r['km'] < 1.5)]
 routes.sort(key=lambda r: -r['note'])
 rang = collections.Counter()
 for r in routes:
@@ -161,7 +166,7 @@ print(len(circuits), 'circuits ; sans tracé :', [c[0] for c in circuits if not 
 SORTIE.mkdir(exist_ok=True)
 json.dump(dict(date=sys.argv[3] if len(sys.argv) > 3 else '', analyse=round(src['km']), regions=REGIONS,
     departements={d['properties']['code']: d['properties']['nom'] for d in deps},
-    routes=[[round(r['note']), r['dep'], r['reg'], r['ref'], r['nom'], r['a'], r['b'], r['km'], r['n'], r['ep'], r['serres'], r['moyens'], r['larges'],
+    routes=[[round(r['note']), r['dep'], r['reg'], r['ref'], r['nom'], r['a'], r['b'], round(r['km'], 1), r['n'], r['ep'], r['serres'], r['moyens'], r['larges'],
              r['cols'], int(r['petite']) | r['hiver'] << 1 | r['moto'] << 2 | r['s']['souple'] << 3, r.get('rang', 0), r['trace']] for r in routes],
     zones=[[z['nom'], z['dep'], z['reg'], z['lat'], z['lon'], z['n'], z['km'], z['routes']] for z in zones], circuits=circuits, circuits_verifies=liste['verifie']),
     open(SORTIE / 'routes.json', 'w'), ensure_ascii=False, separators=(',', ':'), default=int)

@@ -13,7 +13,7 @@ circuits asphaltés. Site statique : `index.html` lit `data/routes.json`, calcul
    de rayon minimal inférieur à 150 m et d'au moins 25°. Les angles vifs aux carrefours et les zones
    bâties (`landuse=residential`) ne comptent pas.
 4. **Sections** : l'algorithme de Ruzzo-Tompa découpe chaque route là où les virages dépassent 240° par km
-   (480° pour une section de 1 à 2 km). Un second passage à 60 % de ces seuils complète les régions de plaine.
+   (480° pour une section de 1 à 2 km). Un virage à cheval sur une limite est rattaché en entier à la section. Un second passage à 60 % de ces seuils complète les régions de plaine.
 5. **Note** (`publier.py`) : virages par km (45), longueur (25), ampleur (20), alternance gauche-droite (10),
    moins une pénalité pour les zones bâties et les routes étroites.
 6. **Zones** : disques de 12 km choisis un à un, du plus riche en virages au moins riche.
@@ -23,7 +23,7 @@ Témoin : la route des 17 tournants (D 91, Yvelines) doit sortir première d'Îl
 ## Limites
 
 La note ne connaît ni l'état du bitume, ni le trafic, ni le paysage. Le nombre de virages dépend de la
-définition ci-dessus et de la finesse du tracé OSM : 12 pour la route des « 17 tournants ». La liste des
+définition ci-dessus et de la finesse du tracé OSM : 13 pour la route des « 17 tournants ». La liste des
 circuits est tenue à la main dans `circuits.json` : statut moto (`oui`, `a_confirmer`, `non`), note et source, vérifiés en
 ligne à la date indiquée dans le fichier, sans contact avec les exploitants. Leur position vient d'OSM.
 
