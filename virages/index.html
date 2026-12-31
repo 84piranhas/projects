@@ -172,7 +172,7 @@ function lister(f) {
   $('liste').replaceChildren(...l.slice(0, 50).map(r => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'ligne';
     b.innerHTML = `<span class="note" style="color:var(${varNote(r.note)})">${r.note}</span><span><span class="t">${esc(titre(r))}</span><br><span class="d">${esc(trajet(r))} (${esc(r.dep)})<br>${r.n} virages sur ${nb(r.km, 1)} km</span></span>`;
-    b.onclick = () => { ouvrir(r); carte.fitBounds(r.bornes, {padding: [40, 40], maxZoom: 14}); };
+    b.onclick = () => ouvrir(r);
     return b;
   }));
 }
@@ -192,7 +192,7 @@ const aller = p => `https://www.google.com/maps/dir/?api=1&destination=${p[0]},$
 function ouvrir(r) {
   memoriser(); choisie = r; gSel.clearLayers();
   L.polyline(r.pts, {renderer: toile, color: css('--text'), weight: 11, opacity: .35, interactive: false}).addTo(gSel);
-  L.circleMarker(r.pts[0], {radius: 6, color: '#fff', weight: 2, fillColor: '#1c1d21', fillOpacity: 1}).bindTooltip('Départ').addTo(gSel);
+  L.circleMarker(r.pts[0], {renderer: toile, radius: 6, color: '#fff', weight: 2, fillColor: '#1c1d21', fillOpacity: 1}).bindTooltip('Départ').addTo(gSel);
   const parts = [['Serrés, moins de 30 m de rayon', r.serres, '--n3'], ['Moyens, 30 à 70 m', r.moyens, '--n2'], ['Amples, 70 à 150 m', r.larges, '--n1']];
   const haut = Math.max(0, ...r.cols.map(c => c[1])), al = [];
   if (r.hiver) al.push('Fermeture hivernale signalée.'); else if (haut >= 1500) al.push(`Passage à ${nb(haut)} m : la route peut être fermée l'hiver.`);
@@ -207,6 +207,7 @@ function ouvrir(r) {
     ${al.map(a => `<p class="alerte">${esc(a)}</p>`).join('')}
     <div class="actions"><button class="btn fort" id="gpx" type="button">Télécharger le GPX</button><a class="btn" target="_blank" rel="noopener" href="${aller(r.pts[0])}">Aller au départ</a><a class="btn" target="_blank" rel="noopener" href="${aller(r.pts.at(-1))}">Aller à l'autre bout</a></div>`);
   $('gpx').onclick = () => gpx(r);
+  carte.fitBounds(r.bornes, {padding: [40, 40], maxZoom: 14});
 }
 function ouvrirCircuit(c) {
   memoriser(); choisie = null; gSel.clearLayers(); carte.setView([c[1], c[2]], 14);
