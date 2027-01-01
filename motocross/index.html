@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Motocross</title>
+<meta name="description" content="Un jeu de motocross en quatre nuances de vert, dans l'esprit des consoles portables de 1989.">
+<meta name="theme-color" content="#23261f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Motocross">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #23261f; color: #c9cdbb;
+    font: 14px/1.5 ui-monospace, Menlo, Consolas, monospace;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; }
+  body { display: grid; place-items: center; align-content: center; gap: 16px;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  canvas { display: block; image-rendering: pixelated; background: #9bbc0f; }
+  #aide { text-align: center; margin: 0; padding: 0 12px; }
+  kbd { font: inherit; color: #23261f; background: #c9cdbb; border-radius: 3px; padding: 0 6px; }
+  .pad { display: none; position: relative; }
+  .pad button { position: absolute; border: 0; padding: 0; font: 700 20px/1 ui-monospace, Menlo, monospace;
+    color: #c9cdbb; background: #3b4034; pointer-events: none; }
+  .pad button.on { background: #8bac0f; color: #0f380f; }
+  #croix { width: 156px; height: 156px; }
+  #croix button { width: 52px; height: 52px; }
+  #haut { left: 52px; top: 0; border-radius: 8px 8px 0 0; } #bas { left: 52px; top: 104px; border-radius: 0 0 8px 8px; }
+  #gauche { left: 0; top: 52px; border-radius: 8px 0 0 8px; } #droite { left: 104px; top: 52px; border-radius: 0 8px 8px 0; }
+  #croix i { position: absolute; left: 52px; top: 52px; width: 52px; height: 52px; background: #3b4034; }
+  #ab { width: 164px; height: 156px; }
+  #ab button { width: 76px; height: 76px; border-radius: 50%; }
+  #a { right: 0; top: 14px; } #b { left: 0; top: 66px; }
+  #menu { width: 164px; height: 40px; }
+  #menu button { width: 76px; height: 34px; border-radius: 17px; font-size: 12px; top: 3px; }
+  #start { left: 0; } #son { right: 0; }
+  @media (pointer: coarse) {
+    #aide { display: none; } .pad { display: block; }
+    body { grid-template-columns: 1fr 1fr; gap: 22px 8px; }
+    canvas { grid-column: 1 / 3; } #menu { grid-column: 1 / 3; }
+  }
+  @media (pointer: coarse) and (orientation: landscape) {
+    body { grid-template-columns: 164px auto 164px; gap: 4px 10px; }
+    #croix { grid-area: 1 / 1; } canvas { grid-area: 1 / 2 / 3 / 3; } #ab { grid-area: 1 / 3; } #menu { grid-area: 2 / 3; }
+  }
+</style>
+</head>
+<body>
+<canvas id="ecran" width="160" height="144" aria-label="Écran de jeu"></canvas>
+<p id="aide"><kbd>X</kbd> ou <kbd>Espace</kbd> accélérer · <kbd>C</kbd> nitro · <kbd>←</kbd> <kbd>→</kbd> incliner<br>
+<kbd>Entrée</kbd> pause · <kbd>R</kbd> recommencer · <kbd>Échap</kbd> menu · <kbd>M</kbd> son</p>
+<div class="pad" id="croix"><i></i>
+  <button id="haut" aria-label="Haut">▲</button><button id="gauche" aria-label="Gauche">◀</button>
+  <button id="droite" aria-label="Droite">▶</button><button id="bas" aria-label="Bas">▼</button></div>
+<div class="pad" id="ab"><button id="b" aria-label="Nitro">B</button><button id="a" aria-label="Accélérer">A</button></div>
+<div class="pad" id="menu"><button id="start">PAUSE</button><button id="son">SON</button></div>
+
+<script id="moteur">
+/* Moteur du jeu, sans affichage : test.mjs l'exécute tel quel dans Node.
+   Unités : pixels et images (60 par seconde). Hauteurs positives vers le haut, angles en degrés, nez levé = positif. */
+const Moto = (() => {
+  const G = 0.11, RAD = Math.PI / 180;
+  const REG = { vmax: 2, accel: 0.09, vNitro: 3, vJet: 3.5, poussee: 24, pousseeJet: 30, nitros: 4, ressort: 4.4 };
+  // Trajectoire balistique : vitesse horizontale constante, gravité constante, donc une parabole symétrique
+  function tomber(o) { o.vy -= G; }
+
+  /* ---------- Construction des circuits ---------- */
+  function circuit(nom, dessiner) {
+    const h = [], sable = [], bosses = [], surfaces = [{ x0: 0, h }], objets = [], ressorts = [], arcs = [];
+    let base = 0, fin = 0;
+    const b = {
+      plat(n) { for (let i = 0; i < n; i++) h.push(base); return b; },
+      // Toutes les pentes sont à 45° ; n est la longueur totale, le reste est plat
+      pente(n, d) { const m = Math.abs(d), q = Math.sign(d); b.plat((n - m) >> 1); for (let i = 1; i <= m; i++) h.push(base + q * i); base += d; return b.plat(n - m - ((n - m) >> 1)); },
+      butte(n, d) { b.plat((n - 2 * d) >> 1); for (let i = 1; i <= 2 * d; i++) h.push(base + d - Math.abs(d - i)); return b.plat((n - 2 * d) >> 1); },
+      tremplin(n, d) { b.plat(n - d); for (let i = 1; i <= d; i++) h.push(base + i); return b; },
+      // Grande boucle suspendue, ouverte en bas à gauche : on y entre en vol, à la nitro, et on ressort à gauche
+      arc(dx, haut, r) { arcs.push({ x: h.length + dx, y: base + haut, r }); return b; },
+      // Montagne de hauteur d surmontée d'une grande boucle, avec un bonus en haut
+      montagne(d, r, type) { b.pente(d, d); arcs.push({ x: h.length + 42, y: base + 42 + r + 5, r }); objets.push({ type, x: h.length + 42, y: base + 42 + 2 * r - 8 }); return b.pente(d, -d); },
+      sable(n) { sable.push([h.length, h.length + n]); return b.plat(n); },
+      ressort() { b.plat(14); ressorts.push({ x: h.length, s: 0 }); return b.plat(14); },
+      pierre() { b.plat(12); bosses.push({ x: h.length, s: 0 }); return b.plat(12); },
+      table(d, n) { return b.pente(d, d).plat(n).pente(d, -d); },
+      falaise(d) { base -= d; return b; }, // le sol s'arrête net
+      // Route en hauteur : suite de dalles [écart, hauteur, profil, bonus]. Profil : -n plat, /n montée, \\n descente, ^n bosse
+      route(dx, dalles) {
+        let x = h.length + dx;
+        for (const [trou, haut, profil, bonus = []] of dalles) {
+          x += trou; let y = base + haut; const q = [y];
+          for (const m of profil.split(' ')) for (let i = 1, n = +m.slice(1); i <= (m[0] === '^' ? 2 * n : n); i++)
+            q.push(y += m[0] === '/' ? 1 : m[0] === '\\' ? -1 : m[0] === '^' ? (i <= n ? 1 : -1) : 0);
+          surfaces.push({ x0: x, h: q });
+          for (const [type, d, au = 10] of bonus) objets.push({ type, x: x + d, y: q[d] + au });
+          x += q.length;
+        }
+        fin = Math.max(fin, x);
+        return b;
+      },
+      // Section : une rampe, des routes en hauteur, et dessous un terrain qui dure au moins aussi longtemps qu'elles.
+      // Sol : pN plat, sN sable, bN bosse de hauteur N, r pierre. d : hauteur de falaise au bout de la rampe
+      section(rampe, routes, sol, d = 0) {
+        b.tremplin(rampe + 24, rampe).falaise(d);
+        for (const [dx, dalles] of routes) b.route(dx, dalles);
+        for (const m of sol.split(' ')) { const n = +m.slice(1); m[0] === 's' ? b.sable(n) : m[0] === 'b' ? b.butte(2 * n + 24, n) : m[0] === 'r' ? b.pierre() : b.plat(n); }
+        return b.plat(Math.max(0, fin + 50 - h.length)).plat(20);
+      },
+      objet(type, dx, haut = 10) { objets.push({ type, x: h.length + dx, y: base + haut }); return b; }
+    };
+    b.plat(120); dessiner(b); b.plat(60);
+    const arrivee = h.length; b.plat(260);
+    return { nom, surfaces, sable, pierres: bosses, objets, ressorts, arcs, arrivee };
+  }
+
+  const CIRCUITS = [
+    circuit('COLLINES', b => {
+      b.butte(70, 14).butte(70, 16).plat(30).objet('N', 0).butte(60, 18).plat(40);
+      b.section(40, [[0, [[30, 38, '-80 /22', [['N', 40]]], [44, 46, '\\12 -60 /22', [['S', 45]]], [44, 52, '-100 /24', [['T', 50]]]]]], 's130 p60 r p40 s130');
+      b.montagne(56, 40, 'R').plat(60).objet('N', 0).table(46, 60).plat(40);
+      b.section(44, [[0, [[30, 42, '-80 /22', [['N', 40]]], [95, 106, '-60 ^16 -60', [['T', 76, 30], ['S', 130]]]]], [330, [[0, 40, '-70 ^14 -50 /24', [['N', 50]]], [44, 52, '/28'], [46, 64, '-70 ^16 -50']]]], 'p120 s160 r p60 s140');
+      b.montagne(64, 42, 'T').plat(50).objet('N', 0).butte(50, 16).butte(50, 16).plat(20);
+      b.section(36, [[0, [[30, 36, '-70 /20'], [42, 46, '\\12 -80']]]], 's100 p60').butte(60, 16).plat(60);
+    }),
+    circuit('DUNES', b => {
+      b.butte(60, 16).sable(70).butte(60, 20).plat(30).objet('N', 0).plat(20);
+      b.section(40, [[0, [[30, 48, '\\14 -60 /22', [['N', 40]]], [42, 48, '/28'], [44, 64, '-60 ^14 -40 /20', [['S', 40]]], [95, 124, '-90 \\20 -40', [['T', 50]]]]], [400, [[0, 40, '-60 /20'], [44, 54, '\\14 -50 /20', [['R', 45]]], [42, 50, '-100 /24', [['N', 60]]]]]], 's330 p60 r r p40 s240');
+      b.montagne(60, 40, 'N').plat(40).table(36, 60).sable(70).pente(54, 44).plat(50);
+      b.section(30, [[0, [[32, 62, '-60 /22', [['N', 30]]], [44, 76, '\\16 -50 /20', [['S', 40]]], [95, 122, '-70 ^16 -50 /18', [['T', 86, 30]]], [100, 120, '-120', [['N', 60]]]]], [330, [[0, 42, '-60 ^14 -40 /24'], [44, 50, '/30'], [44, 62, '-90']]]], 'p60 s380 p60 s120', 44);
+      b.butte(70, 22).sable(100).plat(40).montagne(50, 40, 'S').plat(40).objet('N', 0).sable(90).pierre().plat(40);
+      b.section(42, [[0, [[30, 42, '-50 /22'], [42, 58, '\\16 -40 /22', [['N', 36]]], [42, 58, '\\16 -40 /22', [['T', 36]]], [42, 58, '-110']]]], 's400 p40');
+      b.butte(50, 18).butte(50, 18).sable(80).plat(40);
+    }),
+    circuit('VERTIGE', b => {
+      b.section(40, [[0, [[30, 40, '-50 /24', [['N', 30]]], [44, 52, '/30'], [44, 74, '\\16 -50 /24', [['N', 40]]], [44, 74, '/34'], [46, 96, '-80 ^16 -50', [['S', 96, 28]]]]]], 'p60 s120 b20 r s140 p60').objet('N', -30);
+      b.montagne(54, 42, 'N').plat(40).pente(70, 60).plat(40).butte(50, 18).plat(20);
+      b.section(30, [[0, [[34, 80, '-50 /22'], [44, 96, '\\14 -50 /22', [['N', 40]]], [95, 142, '-70 /20', [['T', 40]]], [95, 186, '-100', [['S', 50]]]]], [230, [[0, 40, '-70 ^14 -50 /22'], [44, 58, '\\16 -60 /24', [['R', 46]]], [44, 56, '-60 ^16 -60 /24', [['N', 130]]]]]], 'p80 s200 r r p40 s160', 60);
+      b.butte(80, 28).plat(40).montagne(66, 44, 'T').plat(40).objet('N', 0).table(50, 40).plat(30);
+      b.section(44, [[0, [[30, 42, '/24'], [42, 56, '/28'], [44, 72, '/32'], [46, 92, '-60 /24', [['N', 30]]], [95, 158, '\\18 -60 /22', [['T', 46]]], [100, 140, '-90', [['N', 50]]]]], [370, [[0, 40, '-50 ^14 -40 /20'], [44, 54, '\\14 -50 /22', [['S', 40]]], [42, 52, '-80']]]], 's200 r s200 p60 b24 s100');
+      b.montagne(60, 40, 'N').plat(40).montagne(60, 40, 'S').plat(50).objet('N', 0).pente(60, 50).plat(30);
+      b.section(30, [[0, [[34, 72, '-60 /22'], [44, 90, '\\20 -40 /26', [['T', 40]]], [44, 86, '-60 \\30 -40']]]], 's260 p60', 50).butte(70, 24).plat(60);
+    }),
+    circuit('CANYON', b => {
+      b.butte(60, 16).plat(20).objet('N', 0).pente(70, 60).plat(60);
+      b.section(28, [[0, [[34, 78, '-50 ^12 -40 /22', [['S', 30]]], [95, 142, '-90 /20', [['N', 45]]]]], [150, [[0, 40, '-60 /24'], [44, 56, '-60 /24', [['N', 30]]], [44, 72, '\\16 -70 /26', [['T', 50]]]]]], 'p60 r s160 r p60', 60);
+      b.montagne(70, 42, 'R').plat(30).objet('N', 0).pente(90, 76).plat(50).butte(60, 20).plat(20);
+      b.section(26, [[0, [[95, 130, '-60 /20', [['T', 30]]], [44, 142, '-60 /20'], [44, 156, '\\20 -90', [['S', 90]]]]], [60, [[0, 40, '-70 /22', [['N', 35]]], [44, 52, '-60'], [60, 40, '-70', [['N', 40]]]]]], 's120 r p40 r s120', 76);
+      b.butte(70, 26).butte(70, 30).plat(30).objet('N', 0).montagne(60, 40, 'T').plat(40);
+      b.section(46, [[0, [[30, 46, '/26'], [44, 62, '-40 /26', [['N', 20]]], [95, 134, '-100', [['S', 50]]], [60, 110, '-80', [['T', 40]]]]], [300, [[0, 40, '-60 ^14 -40 /22'], [44, 52, '-90 /20', [['N', 45]]]]]], 'p60 s180 r r p60 s80').plat(30);
+    }),
+    circuit('RAVINS', b => {
+      b.butte(60, 18).butte(60, 22).plat(20);
+      b.section(42, [[0, [[30, 58, '\\18 -50 /24', [['N', 44]]], [44, 64, '\\18 -50 /24', [['S', 44]]], [44, 70, '\\18 -50 /24', [['N', 44]]], [95, 138, '-110', [['T', 55]]]]]], 's90 r s90 p60 r s120 p60');
+      b.table(40, 50).plat(30).objet('N', 0).montagne(58, 40, 'S').plat(30).montagne(70, 42, 'R').plat(50);
+      b.section(44, [[0, [[30, 44, '/28'], [44, 62, '-60 ^16 -30 /22', [['N', 30]]], [95, 134, '-60 /20', [['T', 30]]], [44, 142, '\\16 -60 \\16 -40', [['S', 46]]]]], [330, [[0, 42, '-60 /22', [['N', 30]]], [44, 54, '/30'], [46, 74, '\\16 -80', [['N', 60]]]]]], 's180 r p40 b20 s160');
+      b.pente(80, 64).pierre().plat(40).objet('N', 0);
+      b.section(30, [[0, [[34, 84, '-50 /22', [['N', 25]]], [95, 146, '-90 ^18 -40', [['T', 109, 30]]]]], [120, [[0, 40, '-60 /22'], [44, 54, '-60 /22', [['S', 30]]], [44, 66, '\\16 -70']]]], 's200 r r s120', 64);
+      b.montagne(62, 40, 'N').plat(40).butte(60, 20).butte(60, 24).plat(40);
+    }),
+    circuit('TREMPLINS', b => {
+      b.section(38, [[0, [[30, 40, '/24'], [42, 54, '/26'], [44, 70, '/28'], [44, 88, '/30'], [46, 108, '-100', [['S', 50]]]]]], 's120 p40 b18 r s120').objet('N', -40);
+      b.montagne(56, 40, 'N').plat(30).butte(60, 24).butte(68, 30).plat(30);
+      b.section(46, [[0, [[30, 48, '-30 /26', [['N', 15]]], [95, 120, '/26'], [44, 136, '/26'], [46, 152, '-80', [['T', 40]]]]], [200, [[0, 42, '-50 /24'], [44, 58, '/28'], [44, 74, '\\16 -50 /24', [['N', 40]]], [44, 74, '-80 /24', [['R', 40]]]]]], 'p60 s200 r p40 r s160');
+      b.plat(20).objet('N', 0).ressort().plat(60).montagne(72, 44, 'S').plat(40).pente(70, 56).plat(40);
+      b.section(28, [[0, [[34, 74, '/26'], [44, 92, '/26'], [95, 160, '-60 /22', [['T', 30]]], [95, 206, '-90', [['N', 45]]]]], [180, [[0, 40, '-70 /24', [['N', 35]]], [44, 58, '/30'], [46, 78, '\\18 -60 /24', [['S', 48]]], [44, 74, '-80']]]], 's160 r r p60 s160', 56);
+      b.butte(60, 20).montagne(60, 40, 'T').plat(40).tremplin(60, 32).plat(80);
+    }),
+    circuit('NUAGES', b => {
+      b.butte(60, 20).plat(20).objet('N', 0);
+      b.section(44, [[0, [[30, 46, '-40 /26', [['N', 20]]], [95, 120, '-60 /22', [['S', 30]]], [95, 168, '-80 \\20 -50', [['T', 40]]], [60, 120, '-70 /22', [['N', 35]]], [95, 166, '-80', [['S', 40]]]]], [190, [[0, 42, '-50 ^14 -40 /22'], [44, 56, '\\14 -50', [['N', 40]]], [70, 42, '-70 /24', [['R', 35]]], [44, 58, '-90']]]], 's200 r s160 p40 r s160');
+      b.montagne(64, 42, 'N').plat(30).montagne(64, 42, 'T').plat(40).pente(90, 80).plat(50).objet('N', -20);
+      b.section(30, [[0, [[34, 98, '-50 /22', [['N', 25]]], [95, 162, '-70 /22', [['T', 35]]], [95, 212, '-100', [['S', 50]]]]], [150, [[0, 42, '-60 /24'], [44, 60, '-50 /24', [['N', 25]]], [44, 76, '/32'], [46, 98, '\\20 -60 \\20 -30', [['S', 50]]]]]], 'p50 r s180 r s160', 80);
+      b.butte(70, 28).plat(30).objet('N', 0).table(44, 60).plat(30);
+      b.section(46, [[0, [[30, 50, '/28'], [44, 70, '/28'], [95, 138, '-60 /22', [['N', 30]]], [44, 150, '\\18 -70', [['T', 54]]]]]], 's160 r r s140 p60').montagne(58, 40, 'S').plat(60);
+    }),
+    circuit('SOMMETS', b => {
+      b.butte(60, 20).butte(64, 26).plat(20).objet('N', 0).montagne(70, 42, 'N').plat(40);
+      b.section(46, [[0, [[30, 48, '/28'], [44, 66, '-30 /26', [['N', 15]]], [95, 138, '-50 /22', [['S', 25]]], [95, 184, '-80 \\24 -40', [['T', 40]]]]], [260, [[0, 42, '-50 /24'], [44, 56, '/30'], [46, 78, '\\18 -50 /26', [['N', 42]]], [44, 76, '-70', [['R', 35]]]]]], 's180 r r s160 r p40');
+      b.pente(80, 70).pierre().plat(40).objet('N', 0);
+      b.section(32, [[0, [[34, 92, '/28'], [95, 160, '-50 ^16 -30 /22', [['T', 66, 28]]], [44, 178, '\\18 -60', [['S', 44]]]]], [120, [[0, 42, '/28'], [44, 58, '/30'], [46, 80, '\\18 -50 /24', [['N', 42]]], [44, 76, '-80 \\24', [['S', 40]]]]]], 's160 b20 r s140', 70);
+      b.montagne(62, 40, 'N').plat(30).montagne(70, 44, 'T').plat(30).montagne(62, 40, 'S').plat(40).ressort().plat(70).objet('N', 0);
+      b.section(48, [[0, [[30, 50, '-40 /28', [['N', 20]]], [44, 70, '/30'], [95, 144, '/30'], [46, 166, '-60 /24', [['T', 30]]], [95, 222, '-90', [['N', 45]]]]], [240, [[0, 42, '-60 ^16 -30 /24'], [44, 58, '\\16 -40 /26', [['S', 34]]], [44, 60, '/32'], [46, 82, '-60 \\26 -40']]]], 's220 r s160 r r s120');
+      b.butte(60, 24).butte(68, 30).plat(50).tremplin(60, 36).plat(90);
+    })
+  ];
+  // Temps accordés en secondes, niveaux A (facile), B, C (difficile)
+  const LIMITES = [[50, 41, 34], [77, 57, 46], [80, 53, 45], [47, 37, 32], [58, 41, 35], [57, 42, 35], [60, 42, 36], [66, 47, 41]];
+  const AJOUT_T = 5, AJOUT_N = 5;
+
+  /* ---------- Terrain ---------- */
+  const dans = (s, x) => x >= s.x0 && x < s.x0 + s.h.length - 1;
+  function alt(s, x) {
+    const u = Math.max(0, Math.min(s.h.length - 1, x - s.x0)), i = Math.floor(u), a = s.h[i], c = s.h[Math.min(i + 1, s.h.length - 1)];
+    return Math.abs(c - a) > 4 ? a : a + (c - a) * (u - i);
+  }
+  function pente(s, x, e = 2) { // en degrés ; ignore la face verticale derrière un tremplin
+    const y = alt(s, x); let g = y - alt(s, x - e), d = alt(s, x + e) - y;
+    if (Math.abs(d) > e * 2) d = g; if (Math.abs(g) > e * 2) g = d;
+    if (Math.abs(g) > e * 2) return 0;
+    if (g > d) d = g; // sur une crête, on garde la pente de la montée : la moto décolle dans l'axe
+    return Math.atan2(g + d, 2 * e) / RAD;
+  }
+  function dessous(c, x, y) { // surface la plus haute sous un point
+    let m = c.surfaces[0];
+    for (const s of c.surfaces) if (dans(s, x) && alt(s, x) <= y + 2 && alt(s, x) > alt(m, x)) m = s;
+    return m;
+  }
+  const ecart = a => ((a + 180) % 360 + 360) % 360 - 180;
+
+  const ARC0 = 0.4, ARC1 = 1.5 * Math.PI; // début et fin de la piste d'une grande boucle, en radians depuis le bas
+
+  /* ---------- Course ---------- */
+  function course(n, niveau) {
+    const c = CIRCUITS[n];
+    return { c, etat: 'sol', s: c.surfaces[0], x: 60, y: 0, v: 0, vx: 0, vy: 0, a: 0, cabre: 0, av: 0, rot: 0,
+      nitros: REG.nitros, S: 0, R: false, jet: false, pris: new Set(), faits: new Set(), temps: LIMITES[n][niveau] * 60,
+      images: 0, minuterie: 0, bride: 1, evt: [], fini: false, perdu: false, chutes: 0, bPrec: false, feu: 0, pousse: 0, axe: 0, libre: 0, sens: 1, ecartArc: 0, miroir: false };
+  }
+
+  function centre(j) { // centre de la moto, à 7 px au-dessus du sol
+    if (j.etat === 'sol') {
+      const t = j.a * RAD, w = (j.a + j.cabre) * RAD, cx = j.x, cy = j.y + 7 / Math.cos(t);
+      return { x: cx - 7 * Math.cos(t) + 7 * Math.sin(t) + 7 * Math.cos(w) - 7 * Math.sin(w),
+               y: cy - 7 * Math.sin(t) - 7 * Math.cos(t) + 7 * Math.sin(w) + 7 * Math.cos(w), a: j.a + j.cabre };
+    }
+    if (j.etat === 'arc') {
+      const p = j.phi, r = j.b.r - 7 + j.ecartArc;
+      return { x: j.b.x + r * Math.sin(p), y: j.b.y - r * Math.cos(p), a: p / RAD };
+    }
+    return { x: j.x, y: j.y + 7, a: j.a };
+  }
+
+  // Axe de la poussée, figé au décollage ou au déclenchement : tourner pendant un salto ne change pas la trajectoire
+  const axe = a => Math.max(-45, Math.min(80, ecart(a)));
+  function envol(j, vx, vy) {
+    const m = centre(j);
+    j.etat = 'air'; j.x = m.x; j.y = m.y - 7; j.a = m.a; j.axe = axe(m.a); j.vx = vx; j.vy = vy; j.av = 0; j.rot = 0; j.cabre = 0;
+  }
+  function chute(j) {
+    const m = centre(j);
+    j.x = m.x; j.y = m.y - 7; j.a = m.a;
+    j.etat = 'chute'; j.minuterie = 85; j.chutes++;
+    j.vx = Math.min(1.2, Math.max(0, j.vx)); j.vy = 1.1; j.S = 0; j.R = false; j.jet = false; j.miroir = false; j.cabre = 0; j.feu = 0; j.pousse = 0;
+    j.evt.push('chute');
+  }
+
+  function ramasser(j) {
+    const c = j.c;
+    const m = centre(j);
+    for (const o of c.objets) if (!j.pris.has(o) && Math.abs(o.x - m.x) < 13 && Math.abs(o.y - m.y) < 14 && j.etat !== 'chute') {
+      j.pris.add(o); j.evt.push('objet');
+      if (o.type === 'N') j.nitros += AJOUT_N;
+      if (o.type === 'T') j.temps += AJOUT_T * 60;
+      if (o.type === 'S') j.S++;
+      if (o.type === 'R') j.R = true;
+    }
+    if (!j.fini && m.x >= c.arrivee) { j.fini = true; j.evt.push('arrivee'); }
+  }
+
+  function step(j, k) { // k : { gauche, droite, a, b }
+    const c = j.c; j.evt.length = 0;
+    const tirB = k.b && !j.bPrec; j.bPrec = k.b;
+    if (j.feu) j.feu--; if (j.libre) j.libre--;
+    if (!j.fini) {
+      j.images++;
+      if (--j.temps <= 0) { j.temps = 0; j.perdu = true; return; }
+    }
+    const nitro = tirB && j.nitros > 0 && j.etat !== 'chute' && !j.fini;
+    if (nitro) { j.nitros--; j.pousse = j.jet ? REG.pousseeJet : REG.poussee; j.feu = j.pousse + 6; j.evt.push('nitro'); }
+    const vn = (j.jet ? REG.vJet : REG.vNitro) + 0.15 * Math.min(3, j.S), pousse = j.pousse > 0; if (pousse) j.pousse--;
+    const vmax = (REG.vmax + 0.33 * Math.min(3, j.S)) * j.bride, x0 = j.x;
+
+    if (j.etat === 'sol') {
+      const s = j.s, sable = s === c.surfaces[0] && c.sable.some(z => j.x >= z[0] && j.x < z[1]);
+      const t = pente(s, j.x) * RAD, lim = sable ? (j.R ? 1.6 : 0.9) : vmax;
+      if (pousse) j.v += ((sable && !j.R ? vn * 0.65 : vn) - j.v) * 0.25;
+      else if (j.v > lim) j.v = Math.max(lim, j.v - (sable ? 0.1 : 0.03));
+      else if (k.a) j.v = Math.min(lim, j.v + (j.images < 12 ? 0.25 : j.R ? 0.13 : REG.accel));
+      else j.v -= 0.03;
+      j.v = Math.max(k.a ? 0.1 : 0, j.v - 0.02 * Math.sin(t));
+      j.cabre = k.gauche && j.v > 0.3 ? Math.min(50, j.cabre + 3) : Math.max(0, j.cabre - 5);
+      const vx = j.v * Math.cos(t), vy = j.v * Math.sin(t), nx = j.x + vx;
+
+      if (s === c.surfaces[0]) {
+        for (const r of c.ressorts) if (x0 < r.x && nx >= r.x) {
+          j.x = r.x; envol(j, vx, REG.ressort); j.evt.push('ressort'); return;
+        }
+        for (const p of c.pierres) if (!j.faits.has(p) && x0 + 8 < p.x && nx + 8 >= p.x) {
+          j.faits.add(p);
+          if (j.cabre < 14) { j.v *= 0.25; j.evt.push('choc'); }
+        }
+      }
+      if (!dans(s, nx)) { envol(j, vx, vy); j.x = Math.max(j.x, nx); return; }
+      const sol = alt(s, nx);
+      if (sol < j.y + vy - G - 0.35 && j.v > 0.5 || sol < j.y - 4) { envol(j, vx, vy); j.x += vx; j.y += vy; return; }
+      j.x = nx; j.y = sol; j.vx = vx; j.vy = vy;
+      const cible = pente(s, nx, 6); j.a += (cible - j.a) * 0.35;
+    }
+
+    else if (j.etat === 'arc') {
+      const b = j.b;
+      if (pousse) j.v += (vn - j.v) * 0.25; else j.v = Math.max(2, j.v - 0.01);
+      j.ecartArc *= 0.8;
+      j.phi += j.sens * j.v / (b.r - 7);
+      if (j.phi >= ARC1 || j.phi <= ARC0) { // bout de piste : on retombe dans le prolongement
+        const p = j.phi = Math.max(ARC0, Math.min(ARC1, j.phi)), q = j.sens;
+        j.ecartArc = 0; envol(j, Math.max(0, q * j.v * Math.cos(p)), q * j.v * Math.sin(p));
+        j.a = q > 0 ? -90 : -10; j.pousse = 0; j.libre = 8; j.miroir = false; j.evt.push('boucle');
+      }
+    }
+
+    else if (j.etat === 'air') {
+      const cible = (k.gauche ? 7.5 : 0) - (k.droite ? 7.5 : 0);
+      j.av += Math.max(-1.2, Math.min(1.2, cible - j.av));
+      j.a += j.av; j.rot += j.av;
+      if (pousse) {
+        if (nitro) j.axe = axe(j.a);
+        j.vx = Math.max(j.vx, j.vx + (vn * Math.cos(j.axe * RAD) - j.vx) * 0.25); // la nitro ne freine jamais
+        j.vy += (vn * Math.sin(j.axe * RAD) - j.vy) * 0.25;
+      } else tomber(j);
+      j.vx = Math.max(0, j.vx);
+      const y0 = j.y; j.x += j.vx; j.y += j.vy;
+      // Grandes boucles : tout contact accroche, quel que soit l'angle ; la moto part dans le sens de son élan
+      if (!j.libre) for (const b of c.arcs) {
+        const r = b.r - 7, dx = j.x - b.x, dy = j.y + 7 - b.y, d = Math.hypot(dx, dy);
+        if (d < r || d > r + 16) continue;
+        const p = (Math.atan2(dx, -dy) + 2 * Math.PI) % (2 * Math.PI), dedans = Math.hypot(x0 - b.x, y0 + 7 - b.y) < r;
+        const sort = j.vx * Math.sin(p) - j.vy * Math.cos(p) > 0;
+        if (p <= ARC0 || p >= ARC1 || !(dedans || (p < 1.9 || sort) && d < r + 11)) continue;
+        const v = j.vx * Math.cos(p) + j.vy * Math.sin(p);
+        j.etat = 'arc'; j.b = b; j.phi = p; j.sens = v < -0.4 ? -1 : 1; j.v = Math.max(2, Math.abs(v));
+        j.miroir = j.sens < 0 && p > 1.6; j.ecartArc = d - r; j.rot = 0; break;
+      }
+      if (j.etat === 'arc') return ramasser(j);
+      let s = null;
+      for (const q of c.surfaces) {
+        if (!dans(q, j.x)) continue;
+        const hn = alt(q, j.x), ho = dans(q, x0) ? alt(q, x0) : hn;
+        if (j.y <= hn && (q === c.surfaces[0] || y0 >= ho - 1) && (!s || hn > alt(s, j.x))) s = q;
+      }
+      if (s) {
+        const p = pente(s, j.x); if (j.sur) j.a = p; // j.sur : simulation où toute réception réussit
+        const d = Math.abs(ecart(j.a - p));
+        j.s = s; j.y = alt(s, j.x);
+        if (d > 50) return chute(j);
+        const tours = Math.floor((Math.abs(j.rot) + 40) / 360);
+        j.v = Math.max(0, j.vx * Math.cos(p * RAD) + j.vy * Math.sin(p * RAD));
+        if (d > 25) j.v *= 0.65;
+        j.etat = 'sol'; j.a = p; j.cabre = 0;
+        j.evt.push('reception');
+        if (tours >= 2 && !j.jet) { j.jet = true; j.evt.push('jet'); }
+      }
+    }
+
+    else if (j.etat === 'chute') {
+      const s = dessous(c, j.x, j.y);
+      j.vy -= G; j.x += j.vx; j.y += j.vy; j.a -= 6 * j.vx; j.vx *= 0.98;
+      const sol = alt(s, j.x);
+      if (j.y <= sol) { j.y = sol; j.vy = Math.abs(j.vy) > 0.6 ? -j.vy * 0.35 : 0; j.vx *= 0.7; }
+      if (--j.minuterie <= 0 && j.y <= sol + 2) {
+        j.s = dessous(c, j.x, j.y); j.y = alt(j.s, j.x);
+        j.etat = 'sol'; j.v = 0; j.a = pente(j.s, j.x, 6);
+      }
+    }
+
+    ramasser(j);
+  }
+
+  // Pilote automatique : se remet dans la pente en l'air, se cabre devant les pierres ; avec nitro, vise les grandes boucles et les rampes
+  function pilote(j, nitro, boucles = true) {
+    const k = { a: true, b: false, gauche: false, droite: false }, c = j.c, sol = c.surfaces[0];
+    if (j.etat === 'air' && !j.pousse) {
+      const o = { vx: j.vx, vy: j.vy }; let x = j.x, y = j.y, s = sol;
+      for (let i = 0; i < 300; i++) { tomber(o); x += o.vx; y += o.vy; s = dessous(c, x, y - o.vy); if (y <= alt(s, x)) break; }
+      const d = ecart(pente(s, x) - j.a - j.av * 5);
+      k.gauche = d > 6; k.droite = d < -6;
+    } else if (j.etat === 'sol') {
+      k.gauche = j.s === sol && c.pierres.some(p => p.x > j.x && p.x - j.x < 45);
+      if (nitro && !j.pousse && !j.bPrec) {
+        const arc = boucles && j.s === sol && c.arcs.some(b => j.x > b.x - 54 && j.x < b.x - 42), u = Math.floor(j.x - j.s.x0);
+        k.b = arc || j.nitros > 4 && pente(j.s, j.x) > 30 && !(j.s.h[u + 9] > j.y + 5) && !c.arcs.some(b => Math.abs(b.x - 42 - j.x) < 90);
+      }
+    }
+    return k;
+  }
+
+  // Anticipation : on simule la suite avec et sans nitro, et on garde ce qui mène le plus loin. prix : valeur d'une nitro en pixels
+  function projeter(j, tir, prix) {
+    const q = { ...j, pris: new Set(j.pris), faits: new Set(j.faits), evt: [], sur: true, temps: 1e9 }, sol = q.c.surfaces[0], N = 170;
+    let i = 0;
+    for (; i < N && !q.fini; i++) {
+      const g = q.etat === 'sol' && q.s === sol && q.c.pierres.some(p => p.x > q.x && p.x - q.x < 45);
+      step(q, { a: true, b: tir && i === 0, gauche: g });
+    }
+    return centre(q).x + (N - i) * 4 + prix * (q.nitros - j.nitros) + 40 * (q.S - j.S);
+  }
+  function champion(j, prix) {
+    const k = pilote(j, false);
+    if (j.images >= j.reflexe && j.nitros > 0 && !j.pousse && !j.bPrec && (j.etat === 'sol' || j.etat === 'air') && j.images % 5 === 0)
+      k.b = projeter(j, true, prix) > projeter(j, false, prix) + 4;
+    return k;
+  }
+
+  // L'adversaire suit exactement les règles du joueur : même moteur, 4 nitros au départ, mêmes bonus à ramasser.
+  // Niveaux A, B, C : vitesse de pointe réduite (80, 90, 100 %), valeur accordée aux nitros, délai avant la première nitro
+  const PRIX_A = [120, 120, 80, 120, 120, 120, 120, 120], PRIX_B = [60, 60, 50, 60, 60, 60, 60, 60], PRIX_C = [35, 20, 20, 20, 20, 25, 20, 40];
+  function rival(n, niveau) { const j = course(n, niveau); j.temps = 1e9; j.bride = [0.8, 0.9, 1][niveau]; j.prix = [PRIX_A[n], PRIX_B[n], PRIX_C[n]][niveau]; j.reflexe = [120, 60, 24][niveau]; return j; }
+
+  return { pilote, champion, rival, CIRCUITS, LIMITES, REG, course, step, centre, alt, pente, dans, dessous, ecart, tomber };
+})();
+if (typeof globalThis !== 'undefined') globalThis.Moto = Moto;
+</script>
+
+<script>
+(() => {
+'use strict';
+const W = 160, H = 144, HUD = 17, P = ['#0f380f', '#306230', '#8bac0f', '#9bbc0f'];
+const cv = document.getElementById('ecran'), g = cv.getContext('2d');
+const rect = (c, x, y, w, h) => { g.fillStyle = P[c]; g.fillRect(Math.round(x), Math.round(y), w, h); };
+
+/* ---------- Police 5×5 : une lettre base 32 par ligne ---------- */
+const F = { A:'ehvhh',B:'uhuhu',C:'fgggf',D:'uhhhu',E:'vgugv',F:'vgugg',G:'fgjhf',H:'hhvhh',I:'e444e',J:'111he',K:'hisih',L:'ggggv',
+  M:'hrlhh',N:'hpljh',O:'ehhhe',P:'uhugg',Q:'ehlid',R:'uhuih',S:'fge1u',T:'v4444',U:'hhhhe',V:'hhha4',W:'hhlrh',X:'ha4ah',Y:'ha444',Z:'v248v',
+  0:'ejlpe',1:'4c44e',2:'u1egv',3:'u1e1u',4:'hhv11',5:'vgu1u',6:'fguhe',7:'v1248',8:'ehehe',9:'ehf1u',
+  '-':'00e00','.':'00004',':':'04040',"'":'44000','!':'44404','+':'04e40','>':'8cec8','<':'26e62','/':'1248g' };
+function texte(t, x, y, c = 0, e = 1) {
+  t = String(t); g.fillStyle = P[c];
+  if (x === null) x = Math.round((W - t.length * 6 * e + e) / 2);
+  for (const l of t) {
+    const m = F[l === 'É' ? 'E' : l];
+    if (m) for (let r = 0; r < 5; r++) { const b = parseInt(m[r], 32); for (let i = 0; i < 5; i++) if (b & (16 >> i)) g.fillRect(x + i * e, y + r * e, e, e); }
+    if (l === 'É') { g.fillRect(x + 3 * e, y - 3 * e, e, e); g.fillRect(x + 2 * e, y - 2 * e, e, e); }
+    x += 6 * e;
+  }
+}
+
+/* ---------- Moto : dessin 24×24 tourné par pas de 7,5° ---------- */
+const DESSIN = [
+'.........###......',
+'........#####.....',
+'........##+++.....',
+'........####......',
+'......####........',
+'.....#oo##........',
+'.....#oo####+.....',
+'.....#ooo..##.....',
+'.###.####..##.....',
+'..##########......',
+'....#+++####......',
+'.####.###.#.####..',
+'##++##.##..##++##.',
+'#++++#.....#++++#.',
+'#++++#.....#++++#.',
+'##++##.....##++##.',
+'.####.......####..'];
+const PILOTE = ['....###...','...#####..','...##++#..','....###...','..#oo##...','.##oo####.','.#.oo#..#.','...###....','..##.##...','.##...##..'];
+function tourner(d, cx, cy) {
+  const n = 34, r = [];
+  for (let i = 0; i < 48; i++) {
+    const c = document.createElement('canvas'); c.width = c.height = n; const q = c.getContext('2d');
+    const a = i * 7.5 * Math.PI / 180, co = Math.cos(a), si = Math.sin(a);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const u = x - n / 2 + .5, v = y - n / 2 + .5, p = (d[Math.floor(cy + u * si + v * co)] || '')[Math.floor(cx + u * co - v * si)];
+      if (p && p !== '.') { q.fillStyle = P[p === '#' ? 0 : p === 'o' ? 1 : 3]; q.fillRect(x, y, 1, 1); }
+    }
+    r.push(c);
+  }
+  return r;
+}
+const MOTO = tourner(DESSIN, 8.5, 10), CORPS = tourner(PILOTE, 5, 5);
+const OMBRE = tourner(DESSIN.map(l => l.replace(/[^.]/g, 'o')), 8.5, 10); // l'adversaire, en silhouette
+function lutin(t, x, y, a, miroir) {
+  const im = k => t[((Math.round(k / 7.5) % 48) + 48) % 48]; x = Math.round(x - 17); y = Math.round(y - 17);
+  if (!miroir) { g.drawImage(im(a), x, y); return; }
+  g.save(); g.translate(x + 34, y); g.scale(-1, 1); g.drawImage(im(-a), 0, 0); g.restore();
+}
+
+/* ---------- Son ---------- */
+let ctx = null, moteurO, moteurG, muet = lire('muet') === '1', prochain = 0, pas = 0;
+function lire(k) { try { return localStorage.getItem('motocross:' + k); } catch { return null; } }
+function ecrire(k, v) { try { localStorage.setItem('motocross:' + k, v); } catch {} }
+function audio() {
+  if (ctx) { if (ctx.state !== 'running') ctx.resume(); return; }
+  const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+  ctx = new A(); moteurO = ctx.createOscillator(); moteurG = ctx.createGain();
+  moteurO.type = 'square'; moteurG.gain.value = 0; moteurO.connect(moteurG).connect(ctx.destination); moteurO.start();
+}
+function note(f, d, vol = .05, type = 'square', quand = 0, glisse = 0) {
+  if (!ctx || muet) return;
+  const o = ctx.createOscillator(), v = ctx.createGain(), t = Math.max(ctx.currentTime, quand || 0);
+  o.type = type; o.frequency.setValueAtTime(f, t); if (glisse) o.frequency.exponentialRampToValueAtTime(glisse, t + d);
+  v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(.0008, t + d);
+  o.connect(v).connect(ctx.destination); o.start(t); o.stop(t + d);
+}
+function bruit(d, vol = .09) {
+  if (!ctx || muet) return;
+  const n = ctx.sampleRate * d | 0, b = ctx.createBuffer(1, n, ctx.sampleRate), t = b.getChannelData(0); let v = 0;
+  for (let i = 0; i < n; i++) { if (i % 9 === 0) v = Math.random() < .5 ? -1 : 1; t[i] = v * (1 - i / n); }
+  const s = ctx.createBufferSource(), k = ctx.createGain(); s.buffer = b; k.gain.value = vol; s.connect(k).connect(ctx.destination); s.start();
+}
+const SONS = {
+  nitro: () => bruit(.4, .08), chute: () => { bruit(.5, .11); note(300, .45, .06, 'square', 0, 60); }, choc: () => bruit(.12, .08),
+  ressort: () => note(180, .28, .05, 'square', 0, 900), objet: () => { note(988, .07); note(1319, .18, .05, 'square', ctx ? ctx.currentTime + .07 : 0); },
+  jet: () => [659, 784, 988, 1319].forEach((f, i) => note(f, .12, .05, 'square', ctx ? ctx.currentTime + i * .08 : 0)),
+  reception: () => bruit(.05, .04), boucle: () => note(784, .1, .04),
+  arrivee: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => note(f, .18, .06, 'square', ctx ? ctx.currentTime + i * .13 : 0)),
+  perdu: () => [392, 330, 262, 196].forEach((f, i) => note(f, .25, .06, 'square', ctx ? ctx.currentTime + i * .2 : 0)),
+  menu: () => note(660, .05, .04)
+};
+// Mélodie originale, en demi-tons depuis la2 (null = silence)
+const CHANT = [12,null,15,19,null,17,15,null,12,null,10,12,null,null,7,null, 8,null,12,15,null,17,15,null,10,null,14,17,null,null,14,null,
+  12,null,15,19,null,22,19,null,17,null,15,17,null,null,12,null, 8,15,null,12,10,17,null,14,12,null,12,null,null,7,10,11];
+const BASSE = [0,0,-4,-2,0,5,-4,0], HZ = n => 220 * Math.pow(2, n / 12);
+function musique(joue) {
+  if (!ctx || muet || !joue) { prochain = 0; return; }
+  if (!prochain) { prochain = ctx.currentTime + .05; pas = 0; }
+  while (prochain < ctx.currentTime + .15) {
+    const n = CHANT[pas % 64]; if (n !== null) note(HZ(n), .16, .022, 'square', prochain);
+    if (pas % 2 === 0) note(HZ(BASSE[(pas >> 3) % 8] - 12 + (pas % 4 ? 12 : 0)), .14, .05, 'triangle', prochain);
+    prochain += .125; pas++;
+  }
+}
+
+/* ---------- Commandes ---------- */
+const TOUCHES = { ArrowLeft:'gauche', ArrowRight:'droite', ArrowUp:'haut', ArrowDown:'bas', KeyX:'a', Space:'a', KeyC:'b', ShiftLeft:'b', ShiftRight:'b' };
+const clav = {}, tact = {}, k = {}; let fronts = [];
+const sync = () => ['gauche','droite','haut','bas','a','b'].forEach(n => { const v = !!(clav[n] || tact[n]); if (v && !k[n]) fronts.push(n); k[n] = v; });
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const n = TOUCHES[e.code];
+  if (n) { e.preventDefault(); audio(); clav[n] = true; sync(); return; }
+  if (e.repeat) return;
+  if (e.code === 'Enter') { e.preventDefault(); audio(); fronts.push('start'); }
+  if (e.code === 'KeyR') fronts.push('r');
+  if (e.code === 'Escape') fronts.push('echap');
+  if (e.key === 'm' || e.key === 'M') son();
+});
+addEventListener('keyup', e => { const n = TOUCHES[e.code]; if (n) { clav[n] = false; sync(); } });
+function relacher() { for (const n in clav) clav[n] = false; for (const n in tact) tact[n] = false; doigts.clear(); sync(); if (ecran === 'course') pause = true; }
+addEventListener('blur', relacher); document.addEventListener('visibilitychange', () => { if (document.hidden) relacher(); });
+function son() { muet = !muet; ecrire('muet', muet ? '1' : '0'); document.getElementById('son').textContent = muet ? 'MUET' : 'SON'; }
+document.getElementById('son').textContent = muet ? 'MUET' : 'SON';
+
+// Tactile : on suit chaque doigt, pour pouvoir glisser d'un bouton à l'autre ou tenir A et B du même pouce
+const doigts = new Map(), PADS = ['gauche','droite','haut','bas','a','b'].map(id => document.getElementById(id));
+function doigt() {
+  for (const el of PADS) tact[el.id] = false;
+  for (const p of doigts.values()) for (const el of PADS) {
+    const r = el.getBoundingClientRect(), m = el.id.length === 1 ? 14 : 10;
+    if (p.x > r.left - m && p.x < r.right + m && p.y > r.top - m && p.y < r.bottom + m) tact[el.id] = true;
+  }
+  sync(); for (const el of PADS) el.classList.toggle('on', !!tact[el.id]);
+}
+addEventListener('pointerdown', e => {
+  audio();
+  if (e.pointerType === 'mouse') { if (e.target === cv && ecran !== 'course') fronts.push('a'); return; }
+  const dansBouton = id => { const r = document.getElementById(id).getBoundingClientRect(); return e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom; };
+  if (dansBouton('start')) return fronts.push('start');
+  if (dansBouton('son')) return son();
+  if (e.target === cv && ecran !== 'course') return fronts.push('a');
+  doigts.set(e.pointerId, { x: e.clientX, y: e.clientY }); doigt();
+});
+addEventListener('pointermove', e => { if (doigts.has(e.pointerId)) { doigts.set(e.pointerId, { x: e.clientX, y: e.clientY }); doigt(); } });
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { if (doigts.delete(e.pointerId)) doigt(); });
+addEventListener('pointerup', audio); addEventListener('contextmenu', e => e.preventDefault());
+
+/* ---------- Déroulement ---------- */
+let ecran = 'titre', choix = 0, niveau = 0, j = null, depart = 0, pause = false, camX = 0, camY = 0, t = 0, message = '', msgT = 0, record = false, attente = 0, duel = false, adv = null;
+const cle = () => 'record5:' + choix; // changer le numéro quand les tracés changent
+const chrono = n => { const s = n / 60, m = Math.floor(s / 60); return m + "'" + (s % 60).toFixed(2).padStart(5, '0'); };
+function lancer() {
+  j = Moto.course(choix, niveau); adv = null;
+  if (duel) { adv = Moto.rival(choix, niveau); }
+  ecran = 'course'; depart = 150; pause = false; camX = 10; camY = -40; msgT = 0; record = false; fronts = []; }
+function avancer() {
+  t++;
+  const f = fronts; fronts = [];
+  const ok = f.includes('a') || f.includes('start');
+  if (ecran === 'titre') { if (f.includes('haut') || f.includes('bas')) { duel = !duel; SONS.menu(); } else if (ok) { ecran = 'choix'; SONS.menu(); } return; }
+  if (ecran === 'choix') {
+    const n = Moto.CIRCUITS.length;
+    if (f.includes('droite')) { choix = (choix + 1) % n; SONS.menu(); }
+    if (f.includes('gauche')) { choix = (choix + n - 1) % n; SONS.menu(); }
+    if (f.includes('bas')) { niveau = (niveau + 1) % 3; SONS.menu(); }
+    if (f.includes('haut')) { niveau = (niveau + 2) % 3; SONS.menu(); }
+    if (f.includes('echap') || f.includes('b')) ecran = 'titre'; else if (ok) lancer();
+    return;
+  }
+  if (f.includes('echap')) { ecran = 'choix'; return; }
+  if (f.includes('r')) { lancer(); return; }
+  if (ecran === 'course') {
+    if (f.includes('start')) pause = !pause; else if (pause && f.includes('a')) pause = false; else if (pause && f.includes('b')) { ecran = 'choix'; return; }
+    if (pause) return;
+    if (depart > 0) { if (depart % 50 === 0) note(440, .12); if (--depart === 0) { note(880, .3); fronts = []; } camera(); return; }
+  }
+  if (adv && !adv.fini && ecran === 'course') { Moto.step(adv, Moto.champion(adv, adv.prix)); if (adv.evt.includes('nitro')) bruit(.25, .03); if (adv.fini && !j.fini) { message = 'IL EST ARRIVÉ'; msgT = 70; } }
+  if (!j.perdu) Moto.step(j, j.fini ? { a: false } : k);
+  for (const e of j.evt) {
+    if (SONS[e]) SONS[e]();
+    if (e === 'jet') { message = 'JET !'; msgT = 70; }
+  }
+  j.evt.length = 0;
+  camera(); if (msgT) msgT--;
+  if (ecran === 'course' && (j.fini || j.perdu)) {
+    ecran = 'fin'; attente = 40;
+    if (j.perdu) SONS.perdu();
+    else { const r = +lire(cle()) || 0; if (!r || j.images < r) { record = true; ecrire(cle(), j.images); } }
+  } else if (ecran === 'fin') {
+    if (attente) attente--;
+    else if (ok) { if (j.fini && choix < Moto.CIRCUITS.length - 1) { choix++; lancer(); } else if (j.fini) ecran = 'choix'; else lancer(); }
+    else if (f.includes('b')) ecran = 'choix';
+  }
+}
+function camera() {
+  const m = Moto.centre(j); camX = Math.min(m.x - 42, j.c.arrivee + 95 - W);
+  const h = m.y - 7;
+  if (j.etat !== 'air') camY += (h - 40 - camY) * .08;
+  camY = Math.max(h - 96, Math.min(h - 28, camY));
+}
+
+/* ---------- Affichage ---------- */
+const X = x => Math.round(x - camX), Y = h => Math.round(H - HUD - (h - camY)); // monde → écran
+function fond(cx, cy) {
+  rect(3, 0, 0, W, H);
+  for (let x = 0; x < W; x++) {
+    const u = x + cx * .25, m = 30 + 13 * Math.sin(u * .031) + 7 * Math.sin(u * .083 + 1), y = H - HUD - m + cy * .15;
+    g.fillStyle = P[2]; g.fillRect(x, Math.round(y), 1, H);
+  }
+  for (let i = 0; i < 4; i++) {
+    const x = ((i * 67 + 20 - cx * .1) % 268 + 268) % 268 - 40, y = 14 + (i * 23) % 32 + cy * .08;
+    rect(2, x + 4, y - 3, 14, 3); rect(2, x, y, 26, 4);
+  }
+}
+function decor(c) {
+  const sol = c.surfaces[0], bas = H - HUD;
+  for (let x = 0; x < W; x++) {
+    const w = Math.floor(x + camX), h = Moto.alt(sol, w), y = Y(h);
+    const sab = c.sable.some(z => w >= z[0] && w < z[1]);
+    rect(sab ? 3 : 1, x, y, 1, Math.max(0, bas - y));
+    g.fillStyle = P[sab ? 1 : 0];
+    if (sab) { for (let q = 1; q < 40; q += 3) if ((w * 7 + q * 5) % 11 < 3) g.fillRect(x, y + q, 1, 1); if (w % 6 < 3) g.fillRect(x, y, 1, 1); }
+    else {
+      g.fillRect(x, y, 1, 2);
+      g.fillStyle = P[2]; g.fillRect(x, y + 2, 1, 1); if (w % 8 < 4) g.fillRect(x, y + 3, 1, 1);
+      g.fillStyle = P[0]; for (let q = 9; q < 70; q += 8) if ((w + q * 3) % 24 < 3) g.fillRect(x, y + q, 1, 1);
+    }
+  }
+  // Plateformes : poutre claire cernée de noir, avec un liseré clair autour pour ne jamais se confondre avec le terrain
+  for (const s of c.surfaces.slice(1)) {
+    const a = Math.round(s.x0 - camX), z = a + s.h.length - 1;
+    if (z < -2 || a > W + 2) continue;
+    for (let x = Math.max(0, a - 2); x < Math.min(W, z + 2); x++) { const y = Y(Moto.alt(s, s.x0 + x - a)); rect(3, x, y - 2, 1, 13); }
+    for (let x = Math.max(0, a); x < Math.min(W, z); x++) {
+      const u = x - a, y = Y(Moto.alt(s, s.x0 + u)), bord = u < 2 || x >= z - 2;
+      rect(0, x, y, 1, bord ? 9 : 2); if (bord) continue;
+      rect(u % 8 < 4 ? 3 : 2, x, y + 2, 1, 5); rect(0, x, y + 7, 1, 2);
+    }
+  }
+  for (const b of c.arcs) {
+    if (Math.abs(b.x - camX - W / 2) > 140) continue;
+    for (let q = 0; q < 6; q++) for (let i = 0, n = b.r * 9; i <= n; i++) {
+      const a = .45 + i / n * (1.5 * Math.PI - .45);
+      rect(q === 0 || q === 5 ? 0 : q < 3 ? 2 : 1, X(b.x + Math.sin(a) * (b.r + q)), Y(b.y - Math.cos(a) * (b.r + q)), 1, 1);
+    }
+  }
+  for (const p of c.pierres) { const x = X(p.x), y = Y(Moto.alt(sol, p.x)); rect(0, x - 4, y - 3, 8, 4); rect(0, x - 3, y - 5, 5, 2); rect(3, x - 2, y - 4, 2, 1); }
+  for (const r of c.ressorts) { const x = X(r.x), y = Y(Moto.alt(sol, r.x)); rect(0, x - 8, y - 5, 16, 2); for (let i = -6; i < 6; i++) rect(0, x + i, y - 3 + (i & 1 ? 2 : 0), 1, 1); }
+  const x = X(c.arrivee), y = Y(Moto.alt(sol, c.arrivee));
+  if (x > -40 && x < W + 10) {
+    rect(0, x, y - 52, 2, 52); rect(0, x + 32, y - 52, 2, 52);
+    for (let a = 0; a < 34; a += 4) for (let q = 0; q < 3; q++) rect((a / 4 + q) % 2 ? 0 : 3, x + a, y - 52 + q * 4, Math.min(4, 34 - a), 4);
+  }
+}
+function objets() {
+  for (const o of j.c.objets) {
+    if (j.pris.has(o)) continue;
+    const x = X(o.x), y = Y(o.y) + (Math.floor(t / 16 + o.x) % 2);
+    if (x < -10 || x > W + 10) continue;
+    rect(0, x - 5, y - 6, 11, 12); rect(3, x - 4, y - 5, 9, 10); texte(o.type, x - 2, y - 3 + 1);
+  }
+}
+function flammes(q, x, y, angle) {
+  if (!q.feu) return;
+  const a = angle * Math.PI / 180;
+  for (let i = 0; i < 7; i++) { const d = 12 + i * 2 + (t % 3), e = (i * 5 + t) % 5 - 2; rect(i % 2 ? 3 : 0, x - Math.cos(a) * d + Math.sin(a) * e, y + Math.sin(a) * d + Math.cos(a) * e, 2, 2); }
+}
+function rival() {
+  // Son stock de nitros, en haut de l'écran ; l'étiquette s'inverse quand il en brûle une
+  if (!adv.fini && !j.fini) {
+    const e = adv.feu ? 'RIVAL NITRO !' : 'RIVAL N' + adv.nitros, l = e.length * 6 + 5, u = (W - l) >> 1, c = adv.feu ? 0 : 3;
+    rect(0, u, 2, l, 11); rect(c, u + 1, 3, l - 2, 9); texte(e, u + 3, 5, 3 - c);
+  }
+  const m = Moto.centre(adv), x = m.x - camX, y = H - HUD - (m.y - camY), d = Math.round(Math.abs(adv.x - j.x) / 10);
+  if (x > -12 && x < W + 12 && y > -12) { flammes(adv, x, y, m.a); lutin(OMBRE, x, y, m.a, adv.miroir); return; }
+  if (adv.fini || j.fini) return;
+  const t = adv.x > j.x ? d + ' >' : '< ' + d, l = t.length * 6 + 3, u = adv.x > j.x ? W - l - 2 : 2;
+  rect(0, u, 3, l, 9); texte(t, u + 2, 5, 3);
+}
+function moto() {
+  const m = Moto.centre(j), x = m.x - camX, y = H - HUD - (m.y - camY);
+  if (j.etat === 'chute') {
+    lutin(MOTO, x + 6, y + 2, j.a); const q = 85 - Math.max(0, j.minuterie), saut = q < 50 ? Math.sin(q / 50 * Math.PI) * 26 : 0;
+    lutin(CORPS, x - 8, y - saut, q < 50 ? q * 14 : 0); return;
+  }
+  flammes(j, x, y, m.a);
+  lutin(MOTO, x, y + (j.etat === 'sol' && j.v > .5 && t % 8 < 2 ? -1 : 0), m.a, j.miroir);
+  const sable = j.etat === 'sol' && j.s === j.c.surfaces[0] && j.c.sable.some(z => j.x >= z[0] && j.x < z[1]);
+  if (sable && j.v > .3) for (let i = 0; i < 5; i++) rect(1, x - 10 - (t * 2 + i * 5) % 14, y + 5 - (t + i * 3) % 9, 1, 1);
+}
+function tableau() {
+  const y = H - HUD, max = Moto.LIMITES[choix][niveau] * 60, urgent = j.temps < 600 && t % 30 < 15;
+  rect(3, 0, y, W, HUD); rect(0, 0, y, W, 1);
+  texte('TEMPS', 3, y + 3); rect(0, 36, y + 3, 82, 5); rect(3, 37, y + 4, 80, 3);
+  if (!urgent) rect(1, 37, y + 4, Math.round(80 * Math.min(1, j.temps / max)), 3);
+  texte(Math.ceil(j.temps / 60), 123, y + 3);
+  texte('NITRO ' + j.nitros, 3, y + 10);
+  if (j.S) texte('S' + (j.S > 1 ? Math.min(3, j.S) : ''), 60, y + 10); if (j.R) texte('R', 78, y + 10); if (j.jet) texte('JET', 90, y + 10);
+  texte(chrono(j.images), 115, y + 10);
+}
+function boite(l, y = 38) { // [texte, ...] centrés
+  const h = l.length * 12 + 8; rect(0, 12, y, W - 24, h); rect(3, 14, y + 2, W - 28, h - 4); l.forEach((s, i) => texte(s, null, y + 9 + i * 12));
+}
+function dessiner() {
+  if (ecran === 'titre') {
+    fond(t * .8, 0);
+    for (let x = 0; x < W; x++) { const y = 108 - Math.round(6 * Math.sin((x + t * 1.5) * .04)); rect(1, x, y, 1, H - y); rect(0, x, y, 1, 2); }
+    const u = 80 + t * 1.5;
+    lutin(MOTO, 80, 101 - 6 * Math.sin(u * .04), Math.atan(.24 * Math.cos(u * .04)) * 180 / Math.PI);
+    rect(0, 0, 18, W, 27); rect(3, 0, 20, W, 1); rect(3, 0, 42, W, 1); texte('MOTOCROSS', 27, 26, 3, 2);
+    texte((duel ? '  ' : '> ') + 'SOLO', 26, 54); texte((duel ? '> ' : '  ') + 'CONTRE LA MACHINE', 26, 66);
+    return;
+  }
+  if (ecran === 'choix') {
+    rect(3, 0, 0, W, H); rect(0, 0, 0, W, 17); texte('CHOIX DU CIRCUIT', null, 6, 3);
+    const c = Moto.CIRCUITS[choix], s = c.surfaces;
+    texte('< ' + (choix + 1) + ' ' + c.nom + ' >', null, 25);
+    rect(0, 8, 36, 144, 36); rect(3, 9, 37, 142, 34);
+    for (let x = 0; x < 142; x++) { const w = x / 142 * c.arrivee; rect(1, 9 + x, 66 - Math.round(Moto.alt(s[0], w) / 6), 1, 5 + Math.round(Moto.alt(s[0], w) / 6)); }
+    for (const q of s.slice(1)) for (let i = 0; i < q.h.length; i += 8) rect(0, 9 + (q.x0 + i) / c.arrivee * 142, 66 - Math.round(q.h[i] / 6), 1, 1);
+    for (const b of c.arcs) for (let a = .5; a < 4.7; a += .2) rect(0, 9 + (b.x + Math.sin(a) * b.r) / c.arrivee * 142, 66 - Math.round((b.y - Math.cos(a) * b.r) / 6), 1, 1);
+    ['A', 'B', 'C'].forEach((n, i) => { texte((i === niveau ? '> ' : '  ') + 'NIVEAU ' + n + '  ' + Moto.LIMITES[choix][i] + ' S', 26, 82 + i * 11); });
+    const r = +lire(cle()); texte('RECORD ' + (r ? chrono(r) : "-'--.--"), null, 119); texte('A POUR PARTIR', null, 132, 1);
+    return;
+  }
+  fond(camX, camY); decor(j.c); objets(); if (adv) rival(); moto(); tableau();
+  if (ecran === 'course') {
+    if (pause) boite(['PAUSE', 'A : REPRENDRE', 'B : MENU']);
+    else if (depart > 0) { rect(0, 68, 36, 24, 24); texte(Math.ceil(depart / 50), 74, 41, 3, 3); }
+    else if (msgT) boite([message], 24);
+  } else if (j.perdu) boite(['TEMPS ÉCOULÉ', 'A : RECOMMENCER', 'B : MENU']);
+  else boite([adv ? (adv.fini ? 'BATTU...' : 'GAGNÉ !') : 'ARRIVÉE !', chrono(j.images), record ? 'NOUVEAU RECORD' : 'RECORD ' + chrono(+lire(cle()) || j.images), 'CHUTES : ' + j.chutes, choix < Moto.CIRCUITS.length - 1 ? 'A : CIRCUIT ' + (choix + 2) : 'A : MENU'], 20);
+}
+
+/* ---------- Boucle principale ---------- */
+function taille() {
+  const d = devicePixelRatio || 1, tactile = matchMedia('(pointer: coarse)').matches, paysage = innerWidth > innerHeight;
+  const l = innerWidth - (tactile && paysage ? 380 : 0), h = innerHeight - (tactile ? (paysage ? 8 : 270) : 90);
+  const e = Math.max(1, Math.floor(Math.min(l * d / W, h * d / H))) / d;
+  cv.style.width = W * e + 'px'; cv.style.height = H * e + 'px';
+}
+addEventListener('resize', taille); taille();
+let dernier = 0, reste = 0;
+function image(n) {
+  reste = Math.min(100, reste + n - dernier); dernier = n;
+  while (reste >= 1000 / 60) { avancer(); reste -= 1000 / 60; }
+  dessiner();
+  const enCourse = ecran === 'course' && !pause;
+  musique(enCourse || ecran === 'titre' || ecran === 'choix');
+  if (ctx) {
+    const v = j ? (j.etat === 'air' ? Math.hypot(j.vx, j.vy) : j.v) : 0;
+    moteurO.frequency.setTargetAtTime(38 + v * 22 + (k.a ? 14 : 0), ctx.currentTime, .04);
+    moteurG.gain.setTargetAtTime(enCourse && !muet && j.etat !== 'chute' ? .014 : 0, ctx.currentTime, .03);
+  }
+  requestAnimationFrame(image);
+}
+requestAnimationFrame(image);
+})();
+</script>
+</body>
+</html>
