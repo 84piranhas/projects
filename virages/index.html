@@ -28,12 +28,12 @@ h1{font-size:22px;margin:2px 0;letter-spacing:-.02em}.sous{margin:0;color:var(--
 .filtres label{font-size:12px;color:var(--muted);display:block;min-width:0}
 select{width:100%;font:inherit;color:var(--text);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:6px;margin-top:3px}
 .ville{grid-column:1/-1;position:relative}
-.ville input{width:100%;font:inherit;font-size:16px;color:var(--text);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 36px 8px 12px;-webkit-appearance:none;appearance:none}
+.ville input{width:100%;font:inherit;font-size:12px;height:30px;color:var(--text);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:0 30px 0 9px;-webkit-appearance:none;appearance:none}
 .ville input::placeholder{color:var(--muted);opacity:1}
 .ville input::-webkit-search-cancel-button{display:none}
-#effacer{position:absolute;right:0;top:0;width:38px;height:38px;border:0;background:none;color:var(--muted);font-size:22px;line-height:1;cursor:pointer}
+#effacer{position:absolute;right:0;top:0;width:30px;height:30px;padding:0;border:0;background:none;color:var(--muted);font-size:22px;line-height:1;cursor:pointer}
 #lieux{list-style:none;margin:4px 0 0;padding:4px;position:absolute;left:0;right:0;z-index:5;background:var(--fond);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px #0004}
-#lieux li{padding:10px;border-radius:7px;cursor:pointer;font-size:15px}#lieux li span{color:var(--muted);font-size:13px}
+#lieux li{padding:6px 8px;border-radius:6px;cursor:pointer;font-size:13px}#lieux li span{color:var(--muted);font-size:12px}
 #lieux li[aria-selected=true],#lieux li:hover{background:var(--soft)}#lieux li.vide{cursor:default;color:var(--muted);background:none}
 #seuil{width:100%;margin:11px 0 0;height:24px;accent-color:var(--accent);display:block}#seuil-texte{white-space:nowrap}
 .filtres details.plus{grid-column:1/-1;padding:0}.plus>summary{padding:4px 0}.plus>div{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:8px 0 2px}
@@ -80,6 +80,7 @@ details{padding:12px 18px 18px;font-size:12.5px;color:var(--muted)}details a{col
  aside{overflow-y:auto;display:block}.defile{overflow:visible}.tete{padding:8px 16px;min-height:58px;position:sticky;top:0;background:var(--fond);z-index:2}.sous{display:none}h1{font-size:20px;line-height:42px;margin:0}
  #bascule{display:block;position:absolute;right:14px;top:11px}
  .legende{bottom:auto;top:10px;left:auto;right:10px}select{font-size:16px}
+ .ville input{font-size:16px;height:42px;padding:0 42px 0 12px}#effacer{width:42px;height:42px}#lieux li{padding:10px;font-size:15px}   /* 16 px : en dessous, Safari zoome sur le champ */
 }
 </style>
 </head>
@@ -365,7 +366,7 @@ let attente; $('seuil').oninput = () => { reglages(); clearTimeout(attente); att
 
 // Recherche d'une commune : la liste n'est chargée qu'au premier usage, et rien de ce qui est tapé ne quitte la page.
 const normal = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/œ/g, 'oe').replace(/[^a-z0-9]+/g, ' ').replace(/\bste\b/g, 'sainte').replace(/\bst\b/g, 'saint').trim();
-let communes, trouvees = [], rangVille = 0, repere = null;
+let communes, trouvees = [], rangVille = 0, repere = null, avantVille = null;   // avantVille : vue et région à retrouver quand on efface
 const chargerCommunes = () => communes ??= fetch('data/communes.json').then(r => { if (!r.ok) throw Error(r.status); return r.json(); }).then(l => l.map(c => [...c, normal(c[0])])).catch(e => { communes = null; throw e; });
 function saisie(v) { document.body.classList.toggle('saisie', v); if (v) defileurs().forEach(e => e.scrollTop = 0); else { $('lieux').hidden = true; $('chercher-lieu').setAttribute('aria-expanded', 'false'); $('chercher-lieu').removeAttribute('aria-activedescendant'); scrollTo(0, 0); remesurer(); } }
 function proposer(html) { $('lieux').innerHTML = html; $('lieux').hidden = !html; $('chercher-lieu').setAttribute('aria-expanded', String(!!html)); }
@@ -383,13 +384,14 @@ async function chercher() {
 function choisirVille(c) {
   if (!c) return;
   $('chercher-lieu').value = c[0]; $('effacer').hidden = false; $('chercher-lieu').blur(); saisie(false);
+  avantVille ??= {centre: carte.getCenter(), zoom: carte.getZoom(), region: $('region').value};
   const dep = R.find(r => r.dep === c[1]); if ($('region').value && dep && dep.reg !== $('region').value) $('region').value = '';
   repere?.remove(); repere = L.marker([c[2], c[3]], {interactive: false, keyboard: false, zIndexOffset: 1000, icon: L.divIcon({className: '', iconSize: [20, 20], iconAnchor: [10, 24], html: '<div class="repere"></div>'})}).addTo(carte);
   carte.fitBounds(L.latLng(c[2], c[3]).toBounds(50000), {animate: false}); dessiner();
 }
 $('chercher-lieu').onfocus = () => { saisie(true); chargerCommunes().catch(() => {}); if ($('chercher-lieu').value) { $('chercher-lieu').select(); chercher(); } };
 $('chercher-lieu').oninput = chercher;
-$('chercher-lieu').onblur = () => setTimeout(() => { if (document.activeElement !== $('chercher-lieu')) saisie(false); }, 200);
+$('chercher-lieu').onblur = () => setTimeout(() => { if (document.activeElement === $('chercher-lieu')) return; saisie(false); if (!$('chercher-lieu').value.trim()) oublierVille(); }, 200);
 $('chercher-lieu').onkeydown = e => {
   if (e.key === 'Enter') { e.preventDefault(); choisirVille(trouvees[rangVille]); }
   else if (e.key === 'Escape') { $('chercher-lieu').blur(); saisie(false); }
@@ -401,8 +403,15 @@ $('chercher-lieu').onkeydown = e => {
 $('lieux').onpointerdown = e => e.preventDefault();         // garder le champ actif pendant l'appui
 $('lieux').onclick = e => choisirVille(trouvees[e.target.closest('li')?.dataset.i]);
 $('effacer').onpointerdown = e => e.preventDefault();
-$('effacer').onclick = () => { $('chercher-lieu').value = ''; $('effacer').hidden = true; proposer(''); repere?.remove(); repere = null; };
+function oublierVille() {
+  $('chercher-lieu').value = ''; $('effacer').hidden = true; proposer(''); repere?.remove(); repere = null;
+  if (!avantVille) return;
+  const v = avantVille; avantVille = null; $('region').value = v.region;
+  carte.stop().setView(v.centre, v.zoom, {animate: false}); dessiner();
+}
+$('effacer').onclick = oublierVille;
 $('region').onchange = () => {
+  avantVille = null;                                       // nouvelle région choisie : plus de vue à retrouver
   const b = L.latLngBounds([]); R.forEach(r => r.reg === $('region').value && b.extend(r.bornes));
   carte.fitBounds(b.isValid() ? b : [[41.3, -5.2], [51.1, 9.6]], {animate: false}); dessiner();
 };
