@@ -16,6 +16,8 @@ circuits asphaltés. Site statique : `index.html` lit `data/routes.json`, calcul
    (480° pour une section de 1 à 2 km). Un virage à cheval sur une limite est rattaché en entier à la section. Un second passage à 60 % de ces seuils complète les régions de plaine.
 5. **Note** (`publier.py`) : virages par km (45), longueur (25), ampleur (20), alternance gauche-droite (10),
    moins une pénalité pour les zones bâties et les routes étroites.
+   Sont publiées les sections d'au moins 1 km (1,5 km pour les petites routes locales et les ajouts en plaine), d'au moins
+   6 virages, et notées 40 ou plus (32 pour les ajouts en plaine). Seule la partie sinueuse d'une route est donc affichée.
 6. **Position des virages** : début, fin et type (serré, moyen, ample) de chaque virage sont enregistrés pour colorer
    la route sélectionnée.
 7. **Zones** : disques de 12 km choisis un à un, du plus riche en virages au moins riche.
