@@ -29,6 +29,11 @@ de 4 m ignorées. Les points sont demandés par carreaux de 5 km, car le service
 17 tournants 63 m, Alpe d'Huez (La Garde – Huez) +636 m, Iseran 2 764 m. Une pente de plus de 25 % sur 100 m fait écarter la mesure.
 Le relief ne compte pas dans la note.
 
+## Recherche de ville
+
+`communes.py` écrit `data/communes.json` : communes de métropole et de Corse (API geo.api.gouv.fr), placées à leur mairie et triées par population.
+La page ne charge ce fichier qu'au premier usage du champ, et la recherche se fait dans le navigateur.
+
 ## Limites
 
 La note ne connaît ni l'état du bitume, ni le trafic, ni le paysage. Le nombre de virages dépend de la

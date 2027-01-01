@@ -25,8 +25,19 @@ aside{position:fixed;top:0;left:0;width:360px;height:var(--haut);overscroll-beha
 .tete{padding:14px 18px 12px;border-bottom:1px solid var(--line)}
 h1{font-size:22px;margin:2px 0;letter-spacing:-.02em}.sous{margin:0;color:var(--muted);font-size:13px}
 .filtres{padding:12px 18px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.filtres label{font-size:12px;color:var(--muted);display:block}
+.filtres label{font-size:12px;color:var(--muted);display:block;min-width:0}
 select{width:100%;font:inherit;color:var(--text);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:6px;margin-top:3px}
+.ville{grid-column:1/-1;position:relative}
+.ville input{width:100%;font:inherit;font-size:16px;color:var(--text);background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 36px 8px 12px;-webkit-appearance:none;appearance:none}
+.ville input::placeholder{color:var(--muted);opacity:1}
+.ville input::-webkit-search-cancel-button{display:none}
+#effacer{position:absolute;right:0;top:0;width:38px;height:38px;border:0;background:none;color:var(--muted);font-size:22px;line-height:1;cursor:pointer}
+#lieux{list-style:none;margin:4px 0 0;padding:4px;position:absolute;left:0;right:0;z-index:5;background:var(--fond);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px #0004}
+#lieux li{padding:10px;border-radius:7px;cursor:pointer;font-size:15px}#lieux li span{color:var(--muted);font-size:13px}
+#lieux li[aria-selected=true],#lieux li:hover{background:var(--soft)}#lieux li.vide{cursor:default;color:var(--muted);background:none}
+#seuil{width:100%;margin:11px 0 0;height:24px;accent-color:var(--accent);display:block}#seuil-texte{white-space:nowrap}
+.filtres details.plus{grid-column:1/-1;padding:0}.plus>summary{padding:4px 0}.plus>div{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:8px 0 2px}
+.repere{width:20px;height:20px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--text);border:3px solid var(--fond);box-shadow:0 0 0 1px var(--text)}
 .filtres .case{grid-column:1/-1;color:var(--text);font-size:13px;display:flex;gap:8px;align-items:center}
 .case input{accent-color:var(--accent);width:16px;height:16px;margin:0}
 .defile{overflow-y:auto;flex:1;min-height:0}
@@ -63,6 +74,9 @@ details{padding:12px 18px 18px;font-size:12.5px;color:var(--muted)}details a{col
  body.replie #carte{height:calc(var(--haut) - 58px)}body.replie aside{top:calc(var(--haut) - 58px);height:58px;overflow:hidden}
  /* Safari sur iPhone ne redessine pas la dernière ligne de pixels du panneau : ce liseré la couvre. */
  body::after{content:"";position:fixed;left:0;right:0;bottom:-1px;height:4px;background:var(--fond);z-index:5;pointer-events:none;transform:translateZ(0)}
+ #carte{z-index:0}aside{z-index:1}
+ /* Saisie d'une ville : le panneau prend tout l'écran, pour rester au-dessus du clavier. */
+ body.saisie aside{top:0;height:var(--haut);border-top:0;background:var(--fond)}body.saisie .filtres{border:0}body.saisie .legende,body.saisie #bascule{display:none}body.saisie .filtres>:not(.ville),body.saisie .entete,body.saisie #liste,body.saisie #recherche~*{visibility:hidden}
  aside{overflow-y:auto;display:block}.defile{overflow:visible}.tete{padding:8px 16px;min-height:58px;position:sticky;top:0;background:var(--fond);z-index:2}.sous{display:none}h1{font-size:20px;line-height:42px;margin:0}
  #bascule{display:block;position:absolute;right:14px;top:11px}
  .legende{bottom:auto;top:10px;left:auto;right:10px}select{font-size:16px}
@@ -81,13 +95,21 @@ details{padding:12px 18px 18px;font-size:12.5px;color:var(--muted)}details a{col
   <div class="defile" id="defile">
     <div id="recherche">
       <div class="filtres">
+        <div class="ville">
+          <input id="chercher-lieu" name="q" type="search" role="combobox" aria-expanded="false" aria-controls="lieux" aria-autocomplete="list" aria-label="Rechercher une commune" placeholder="Aller à une ville…" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="search">
+          <button type="button" id="effacer" aria-label="Effacer la ville" hidden>×</button>
+          <ul id="lieux" role="listbox" aria-label="Communes" hidden></ul>
+        </div>
+        <label>Classer par<select id="tri"><option value="note">Note</option><option value="n">Nombre de virages</option><option value="km">Longueur</option><option value="haut">Altitude maximale</option><option value="deniv">Dénivelé</option></select></label>
+        <label for="seuil"><span id="seuil-texte">Tout afficher</span><input id="seuil" type="range" min="0" value="0" step="1"></label>
+        <details class="plus"><summary id="plus-titre">Plus de filtres</summary><div>
         <label>Région<select id="region"><option value="">Toute la France</option></select></label>
         <label>Style de virages<select id="style"><option value="">Tous</option><option value="F">Amples, fluides</option><option value="M">Mixtes</option><option value="T">Serrés, techniques</option></select></label>
         <label>Longueur<select id="long"><option value="0">Toutes</option><option value="3">3 km et plus</option><option value="8">8 km et plus</option><option value="15">15 km et plus</option></select></label>
-        <label>Classer par<select id="tri"><option value="note">Note</option><option value="n">Nombre de virages</option><option value="km">Longueur</option><option value="haut">Altitude maximale</option><option value="deniv">Dénivelé</option></select></label>
-        <label style="grid-column:1/-1">Relief<select id="relief"><option value="">Tous</option><option value="P">Plat</option><option value="V">Vallonné</option><option value="M">Pentu, type col</option></select></label>
+        <label>Relief<select id="relief"><option value="">Tous</option><option value="P">Plat</option><option value="V">Vallonné</option><option value="M">Pentu, type col</option></select></label>
         <label class="case"><input type="checkbox" id="petites"> Ajouter les petites routes locales, souvent étroites</label>
         <label class="case"><input type="checkbox" id="circuits" checked> Circuits asphaltés</label>
+        </div></details>
       </div>
       <div class="entete" id="entete" aria-live="polite"></div>
       <div id="liste"></div>
@@ -100,7 +122,7 @@ details{padding:12px 18px 18px;font-size:12.5px;color:var(--muted)}details a{col
       <p>La note sur 100 combine le nombre de virages par kilomètre (45), la longueur (25), l'ampleur des virages (20) et l'enchaînement gauche-droite (10). Dans les régions de plaine, un seuil plus souple complète la sélection.</p>
       <p>Le relief ne compte pas dans la note. Les altitudes viennent du modèle de terrain de l'IGN, lissé et interpolé sur les ponts et tunnels : les dénivelés sont approximatifs. « Plat » veut dire moins de 25 m de montée et descente par km, « pentu » 50 m et plus.</p>
       <p>Ce que la note ignore : l'état du bitume, les gravillons, le trafic, la visibilité et le paysage. Les tracés viennent d'OpenStreetMap et peuvent contenir des erreurs. Vérifiez sur place les fermetures, les limitations et les interdictions aux motos.</p>
-      <p>© contributeurs <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL), contours IGN / Etalab, altitudes IGN (RGE ALTI).</p>
+      <p>© contributeurs <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL), contours et communes IGN / Etalab, altitudes IGN (RGE ALTI).</p>
       <p>Virages fait partie des <a href="../">projets de 84piranhas</a>.</p>
     </details>
   </div>
@@ -227,9 +249,26 @@ function profiler() {
 }
 const L_marque = p => L.circleMarker(p, {renderer: toile, radius: 8, color: '#fff', weight: 3, fillColor: css('--circuit'), fillOpacity: 1, interactive: false}).addTo(carte);
 
+// Curseur : valeur minimale du critère de classement. Le premier cran affiche tout.
+const CRANS = {
+  note: ['Note', [0, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90], ''], n: ['Virages', [0, 10, 20, 30, 40, 50, 75, 100, 150, 200, 300], ''],
+  km: ['Longueur', [0, 2, 3, 4, 5, 7, 10, 15, 20, 30, 50], ' km'], haut: ['Altitude', [0, 250, 500, 750, 1000, 1250, 1500, 1750, 2000, 2250, 2500], ' m'],
+  deniv: ['Dénivelé', [0, 50, 100, 150, 200, 300, 400, 500, 750, 1000], ' m']};
+const seuil = () => CRANS[$('tri').value][1][+$('seuil').value];
+const VIDES = {region: '', style: '', long: '0', relief: ''};
+function reglages() {                    // textes du curseur et de « Plus de filtres »
+  const [nom, crans, unite] = CRANS[$('tri').value], v = seuil();
+  $('seuil').max = crans.length - 1;
+  const t = v ? `${nom} ≥ ${nb(v)}${unite}` : 'Tout afficher';
+  $('seuil-texte').textContent = t; $('seuil').setAttribute('aria-label', nom + ' au minimum'); $('seuil').setAttribute('aria-valuetext', t);
+  const actifs = Object.entries(VIDES).filter(([id, v]) => $(id).value !== v).length + $('petites').checked + !$('circuits').checked;
+  $('plus-titre').textContent = actifs ? `Plus de filtres (${actifs} actif${actifs > 1 ? 's' : ''})` : 'Plus de filtres';
+}
+function toutAfficher() { $('seuil').value = 0; for (const [id, v] of Object.entries(VIDES)) $(id).value = v; dessiner(); }
+
 function garde(r) {
   const s = $('style').value;
-  return (!$('region').value || r.reg === $('region').value) && (!s || r.style === s) && r.km >= +$('long').value && (!$('relief').value || r.relief === $('relief').value) && ($('petites').checked || !r.petite);
+  return r[$('tri').value] >= seuil() && (!$('region').value || r.reg === $('region').value) && (!s || r.style === s) && r.km >= +$('long').value && (!$('relief').value || r.relief === $('relief').value) && ($('petites').checked || !r.petite);
 }
 function dessiner() {
   if (!D) return;
@@ -251,12 +290,17 @@ function dessiner() {
     if (z >= 12) c[5].forEach(t => L.polyline(decoder(t), {renderer: toile, color: css('--circuit'), weight: 3, interactive: false}).addTo(gCirc));
     L.marker([c[1], c[2]], {title: `${c[0]} : ${STATUT[c[6]].toLowerCase()}`, icon: L.divIcon({className: '', iconSize: [14, 14], html: `<div class="circ ${c[6]}"></div>`})}).on('click', () => ouvrirCircuit(c)).addTo(gCirc);
   }
-  surligner(); legender(); profiler(); lister(f);
+  surligner(); legender(); profiler(); reglages(); lister(f);
 }
 function lister(f) {
   const vue = carte.getBounds(), k = $('tri').value;
   const l = f.filter(r => vue.intersects(r.bornes)).sort((a, b) => b[k] - a[k] || b.note - a.note);
-  $('entete').textContent = l.length ? `${nb(l.length)} route${l.length > 1 ? 's' : ''} dans la carte affichée${l.length > 50 ? ', les 50 premières' : ''}` : 'Aucune route ici avec ces filtres. Élargissez la carte ou les filtres.';
+  $('entete').textContent = l.length ? `${nb(l.length)} route${l.length > 1 ? 's' : ''} dans la carte affichée${l.length > 50 ? ', les 50 premières' : ''}` : '';
+  if (!l.length) {
+    const cachees = R.filter(r => !r.petite && vue.intersects(r.bornes)).length, filtre = seuil() || Object.entries(VIDES).some(([id, v]) => $(id).value !== v);
+    $('entete').textContent = filtre && cachees ? `Aucune route ici avec ces filtres, qui en cachent ${nb(cachees)}.` : 'Aucune route sinueuse ici. Dézoomez pour élargir.';
+    if (filtre && cachees) { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = 'Tout afficher'; b.onclick = toutAfficher; $('entete').append(b); }
+  }
   $('liste').replaceChildren(...l.slice(0, 50).map(r => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'ligne';
     b.innerHTML = `<span class="note" style="color:var(${varNote(r.note)})">${r.note}</span><span><span class="t">${esc(titre(r))}</span><br><span class="d">${esc(trajet(r))} (${esc(r.dep)})<br>${r.n} virages sur ${nb(r.km, 1)} km</span></span>`;
@@ -315,7 +359,49 @@ function gpx(r) {
 }
 function replier(v) { document.body.classList.toggle('replie', v); $('bascule').textContent = v ? 'Ouvrir' : 'Réduire'; $('bascule').setAttribute('aria-expanded', !v); carte.invalidateSize(); }
 $('bascule').onclick = () => replier(!document.body.classList.contains('replie'));
-for (const id of ['style', 'relief', 'long', 'tri', 'petites', 'circuits']) $(id).onchange = dessiner;
+for (const id of ['style', 'relief', 'long', 'petites', 'circuits']) $(id).onchange = dessiner;
+$('tri').onchange = () => { $('seuil').value = 0; dessiner(); };      // une limite oubliée cacherait des routes
+let attente; $('seuil').oninput = () => { reglages(); clearTimeout(attente); attente = setTimeout(dessiner, 120); };
+
+// Recherche d'une commune : la liste n'est chargée qu'au premier usage, et rien de ce qui est tapé ne quitte la page.
+const normal = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/œ/g, 'oe').replace(/[^a-z0-9]+/g, ' ').replace(/\bste\b/g, 'sainte').replace(/\bst\b/g, 'saint').trim();
+let communes, trouvees = [], rangVille = 0, repere = null;
+const chargerCommunes = () => communes ??= fetch('data/communes.json').then(r => { if (!r.ok) throw Error(r.status); return r.json(); }).then(l => l.map(c => [...c, normal(c[0])])).catch(e => { communes = null; throw e; });
+function saisie(v) { document.body.classList.toggle('saisie', v); if (v) defileurs().forEach(e => e.scrollTop = 0); else { $('lieux').hidden = true; $('chercher-lieu').setAttribute('aria-expanded', 'false'); $('chercher-lieu').removeAttribute('aria-activedescendant'); scrollTo(0, 0); remesurer(); } }
+function proposer(html) { $('lieux').innerHTML = html; $('lieux').hidden = !html; $('chercher-lieu').setAttribute('aria-expanded', String(!!html)); }
+async function chercher() {
+  const q = normal($('chercher-lieu').value); $('effacer').hidden = !$('chercher-lieu').value; trouvees = [];
+  if (!q) return proposer('');
+  let l; try { l = await chargerCommunes(); } catch { return proposer('<li class="vide">Liste des communes indisponible. Vérifiez votre connexion.</li>'); }
+  if (q !== normal($('chercher-lieu').value) || document.activeElement !== $('chercher-lieu')) return;   // le texte a changé, ou la saisie est finie
+  const max = innerWidth > 760 ? 7 : 5, exact = [], debut = [], mot = [];                   // liste triée par population : l'ordre est conservé dans chaque groupe
+  for (const c of l) if (c[4] === q) exact.push(c); else if (c[4].startsWith(q)) { if (debut.length < max) debut.push(c); } else if (mot.length < max && c[4].includes(' ' + q)) mot.push(c);
+  trouvees = [...exact, ...debut, ...mot].slice(0, max); rangVille = 0;
+  proposer(trouvees.map((c, i) => `<li role="option" id="v${i}" data-i="${i}" aria-selected="${!i}">${esc(c[0])} <span>${esc(D?.departements[c[1]] ?? c[1])} (${esc(c[1])})</span></li>`).join('') || '<li class="vide">Aucune commune de ce nom en métropole.</li>');
+  if (trouvees.length) $('chercher-lieu').setAttribute('aria-activedescendant', 'v0');
+}
+function choisirVille(c) {
+  if (!c) return;
+  $('chercher-lieu').value = c[0]; $('effacer').hidden = false; $('chercher-lieu').blur(); saisie(false);
+  const dep = R.find(r => r.dep === c[1]); if ($('region').value && dep && dep.reg !== $('region').value) $('region').value = '';
+  repere?.remove(); repere = L.marker([c[2], c[3]], {interactive: false, keyboard: false, zIndexOffset: 1000, icon: L.divIcon({className: '', iconSize: [20, 20], iconAnchor: [10, 24], html: '<div class="repere"></div>'})}).addTo(carte);
+  carte.fitBounds(L.latLng(c[2], c[3]).toBounds(50000), {animate: false}); dessiner();
+}
+$('chercher-lieu').onfocus = () => { saisie(true); chargerCommunes().catch(() => {}); if ($('chercher-lieu').value) { $('chercher-lieu').select(); chercher(); } };
+$('chercher-lieu').oninput = chercher;
+$('chercher-lieu').onblur = () => setTimeout(() => { if (document.activeElement !== $('chercher-lieu')) saisie(false); }, 200);
+$('chercher-lieu').onkeydown = e => {
+  if (e.key === 'Enter') { e.preventDefault(); choisirVille(trouvees[rangVille]); }
+  else if (e.key === 'Escape') { $('chercher-lieu').blur(); saisie(false); }
+  else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && trouvees.length) {
+    e.preventDefault(); rangVille = (rangVille + (e.key === 'ArrowDown' ? 1 : trouvees.length - 1)) % trouvees.length;
+    [...$('lieux').children].forEach((li, i) => li.setAttribute('aria-selected', String(i === rangVille))); $('chercher-lieu').setAttribute('aria-activedescendant', 'v' + rangVille);
+  }
+};
+$('lieux').onpointerdown = e => e.preventDefault();         // garder le champ actif pendant l'appui
+$('lieux').onclick = e => choisirVille(trouvees[e.target.closest('li')?.dataset.i]);
+$('effacer').onpointerdown = e => e.preventDefault();
+$('effacer').onclick = () => { $('chercher-lieu').value = ''; $('effacer').hidden = true; proposer(''); repere?.remove(); repere = null; };
 $('region').onchange = () => {
   const b = L.latLngBounds([]); R.forEach(r => r.reg === $('region').value && b.extend(r.bornes));
   carte.fitBounds(b.isValid() ? b : [[41.3, -5.2], [51.1, 9.6]], {animate: false}); dessiner();
