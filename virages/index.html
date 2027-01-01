@@ -47,7 +47,7 @@ select{width:100%;font:inherit;color:var(--text);background:var(--soft);border:1
 :focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .note{font-weight:700;font-size:15px;height:30px;border-radius:7px;display:grid;place-items:center;border:2px solid currentColor;font-variant-numeric:tabular-nums}
 .t{font-weight:600}.d{color:var(--muted);font-size:12.5px}
-.fiche{padding:14px 18px;position:relative}#partager{position:absolute;right:18px;top:14px}.fiche h2{font-size:18px;margin:10px 0 2px;letter-spacing:-.01em}
+.fiche{padding:14px 18px;position:relative}#inverser{margin-top:10px;padding:6px 11px}#partager{position:absolute;right:18px;top:14px}.fiche h2{font-size:18px;margin:10px 0 2px;letter-spacing:-.01em}
 .chiffres{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
 .chiffres div{font-size:12px;color:var(--muted)}.chiffres b{display:block;font-size:20px;color:var(--text);font-variant-numeric:tabular-nums}
 .barre{display:flex;gap:2px;height:12px;margin:4px 0 6px}.barre i{display:block;border-radius:2px}
@@ -122,7 +122,7 @@ details{padding:12px 18px 18px;font-size:12.5px;color:var(--muted)}details a{col
       <p>Une courbe compte comme virage si son rayon passe sous 150 m et si la route tourne d'au moins 25°. Autoroutes, voies privées, routes non revêtues et angles de carrefour sont exclus ; les virages en zone bâtie ne comptent pas.</p>
       <p>Le site ne montre que la partie sinueuse d'une route, pas la route entière. Elle doit mesurer au moins 1 km (1,5 km pour les petites routes locales) et compter au moins 6 virages. En dessous de 2 km, les virages doivent être deux fois plus denses que sur une route plus longue.</p>
       <p>La note sur 100 combine le nombre de virages par kilomètre (45), la longueur (25), l'ampleur des virages (20) et l'enchaînement gauche-droite (10). Les zones bâties traversées et les routes étroites font perdre des points. Dans les régions de plaine, un seuil plus souple complète la sélection. Les routes notées moins de 40 ne sont pas publiées (moins de 32 pour celles ajoutées en plaine).</p>
-      <p>Le relief ne compte pas dans la note. Les altitudes viennent du modèle de terrain de l'IGN, lissé et interpolé sur les ponts et tunnels : les dénivelés sont approximatifs. « Plat » veut dire moins de 25 m de montée et descente par km, « pentu » 50 m et plus.</p>
+      <p>Chaque route est présentée depuis son bout le plus bas ; « Inverser le sens » retourne le départ, le relief, le fichier GPX et le lien partagé. Le relief ne compte pas dans la note. Les altitudes viennent du modèle de terrain de l'IGN, lissé et interpolé sur les ponts et tunnels : les dénivelés sont approximatifs. « Plat » veut dire moins de 25 m de montée et descente par km, « pentu » 50 m et plus.</p>
       <p>Ce que la note ignore : l'état du bitume, les gravillons, le trafic, la visibilité et le paysage. Les tracés viennent d'OpenStreetMap et peuvent contenir des erreurs. Vérifiez sur place les fermetures, les limitations et les interdictions aux motos.</p>
       <p>© contributeurs <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> (ODbL), contours et communes IGN / Etalab, altitudes IGN (RGE ALTI).</p>
       <p>Virages fait partie des <a href="../">projets de 84piranhas</a>.</p>
@@ -176,6 +176,7 @@ fetch('data/routes.json').then(r => { if (!r.ok) throw Error(r.status); return r
       relief: !relief ? '' : (plus + moins) / km < 25 ? 'P' : (plus + moins) / km < 50 ? 'V' : 'M', petite: drap & 1, hiver: drap & 2, moto: drap & 4,
       style: serres / n > .35 ? 'T' : larges / n > .28 ? 'F' : 'M', bornes: L.latLngBounds(pts)};
   });
+  for (const r of R) if (r.moins > r.plus) retourner(r);       // sens par défaut : depuis le bout le plus bas
   for (const [c, n] of Object.entries(d.regions).sort((x, y) => x[1].localeCompare(y[1], 'fr'))) $('region').add(new Option(n, c));
   $('sous').textContent = `${nb(R.length)} routes sinueuses, ${d.zones.length} zones et ${d.circuits.filter(c => c[6] === 'oui').length} circuits ouverts à la moto, en métropole et en Corse.`;
   $('methode').textContent = `${nb(d.analyse)} km de routes d'OpenStreetMap ont été analysés point par point (données du ${new Date(d.date).toLocaleDateString('fr-FR', {day: 'numeric', month: 'long', year: 'numeric'})}).`;
@@ -187,8 +188,8 @@ fetch('data/routes.json').then(r => { if (!r.ok) throw Error(r.status); return r
     c.reg = z[2]; tousZones.push(c);
   });
   dessiner();
-  const demandee = routeDuLien();
-  if (demandee) ouvrir(demandee);
+  const demandee = routeDuLien(), sensDuLien = new URLSearchParams(location.search).get('sens') === 'inverse';
+  if (demandee) ouvrir(demandee, sensDuLien);
   else if (demandee === null) { adresse(null); const p = document.createElement('p'); p.className = 'alerte'; p.style.margin = '12px 18px 0'; p.textContent = "La route de ce lien est introuvable : elle a peut-être été retirée du site."; $('recherche').prepend(p); }
 }).catch(e => { console.error(e); $('sous').textContent = "Les routes n'ont pas pu être chargées. Rechargez la page ; si cela persiste, vérifiez votre connexion."; });
 
@@ -205,6 +206,7 @@ function virages(r) {
   const lire = () => { let v = 0, d = 0, c; do { c = t.charCodeAt(i++) - 63; v |= (c & 31) << d; d += 5; } while (c >= 32); return v; };
   const e = metres(r).s.at(-1) / lire(); r.vir = [];
   while (i < t.length) { const d = m + lire(), v = lire(); m = d + Math.floor(v / 3); r.vir.push([d * e, m * e, v % 3]); }
+  if (r.retournee) { const L = metres(r).s.at(-1); r.vir = r.vir.map(([d, f, t]) => [Math.max(0, L - f), L - d, t]).reverse(); }
   return r.vir;
 }
 function metres(r) {
@@ -234,7 +236,7 @@ let curseur = null;
 function profiler() {
   const r = choisie, el = $('profil'); if (curseur) { curseur.remove(); curseur = null; }
   if (!r || !el) return;
-  const alt = r.alt ??= (() => { let i = 0, v = 0; const o = [], t = r.codeProfil; while (i < t.length) { let n = 0, d = 0, c; do { c = t.charCodeAt(i++) - 63; n |= (c & 31) << d; d += 5; } while (c >= 32); o.push(v += n & 1 ? ~(n >> 1) : n >> 1); } return o; })();
+  const alt = r.alt ??= (() => { let i = 0, v = 0; const o = [], t = r.codeProfil; while (i < t.length) { let n = 0, d = 0, c; do { c = t.charCodeAt(i++) - 63; n |= (c & 31) << d; d += 5; } while (c >= 32); o.push(v += n & 1 ? ~(n >> 1) : n >> 1); } return r.retournee ? o.reverse() : o; })();
   const lo = Math.min(...alt), hi = Math.max(...alt), ampl = Math.max(80, hi - lo), base = lo - (ampl - (hi - lo)) / 2, n = alt.length - 1;
   const a = f => { const i = Math.min(n - 1, Math.floor(f * n)); return alt[i] + (f * n - i) * (alt[i + 1] - alt[i]); };
   const Y = z => 70 - (z - base) / ampl * 62, pt = f => (f * 300).toFixed(1) + ',' + Y(a(f)).toFixed(1);
@@ -242,7 +244,7 @@ function profiler() {
   const {s} = metres(r), L = s.at(-1), trait = (d, c, w) => `<path d="${d}" fill="none" stroke="var(${c})" stroke-width="${w}" vector-effect="non-scaling-stroke"/>`;
   const groupes = ['', '', '']; if (couleur === 'virages') for (const [d, f, t] of virages(r)) groupes[t] += ligne(d / L, Math.min(1, f / L));
   const repos = `<span>Relief depuis le départ : <b>+${nb(r.plus)} m</b> / <b>−${nb(r.moins)} m</b></span><span>${nb(r.bas)} à ${nb(r.haut)} m</span>`;
-  el.innerHTML = `<div class="hautbas" id="lecture">${repos}</div><svg viewBox="0 0 300 76" preserveAspectRatio="none" role="img" aria-label="Profil d'altitude, de ${r.bas} à ${r.haut} mètres"><path d="${ligne(0, 1)}L300,76L0,76Z" fill="var(--soft)"/>${trait(ligne(0, 1), '--text', 1.5)}${groupes.map((g, t) => g && trait(g, TYPES[t][1], 3.5)).join('')}<line id="fil" y1="0" y2="76" stroke="var(--muted)" vector-effect="non-scaling-stroke" visibility="hidden"/></svg><div class="hautbas"><span>Départ</span><span>${nb(r.km, 1)} km</span></div>`;
+  el.innerHTML = `<div class="hautbas" id="lecture">${repos}</div><svg viewBox="0 0 300 76" preserveAspectRatio="none" role="img" aria-label="Profil d'altitude, de ${r.bas} à ${r.haut} mètres"><path d="${ligne(0, 1)}L300,76L0,76Z" fill="var(--soft)"/>${trait(ligne(0, 1), '--text', 1.5)}${groupes.map((g, t) => g && trait(g, TYPES[t][1], 3.5)).join('')}<line id="fil" y1="0" y2="76" stroke="var(--muted)" vector-effect="non-scaling-stroke" visibility="hidden"/></svg><div class="hautbas"><span>${r.a === r.b ? 'Départ' : 'Départ : ' + esc(r.a)}</span><span style="text-align:right">${r.a === r.b ? '' : esc(r.b) + ', '}${nb(r.km, 1)} km</span></div>`;
   const svg = el.querySelector('svg'), fil = $('fil'), fin = () => { if (curseur) { curseur.remove(); curseur = null; } fil.setAttribute('visibility', 'hidden'); $('lecture').innerHTML = repos; };
   svg.onpointermove = svg.onpointerdown = e => {
     const b = svg.getBoundingClientRect(), f = Math.min(1, Math.max(0, (e.clientX - b.left) / b.width)), p = troncon(r, s, f * L, f * L)[0];
@@ -271,9 +273,16 @@ function reglages() {                    // textes du curseur et de « Plus de f
 }
 function toutAfficher() { $('seuil').value = 0; for (const [id, v] of Object.entries(VIDES)) $(id).value = v; dessiner(); }
 
+// Sens de parcours. « retournee » : par rapport aux données ; « inverse » : par rapport au sens par défaut, à la demande du visiteur.
+function retourner(r) {
+  r.pts = r.pts.slice().reverse(); [r.a, r.b] = [r.b, r.a]; [r.plus, r.moins] = [r.moins, r.plus];
+  r.retournee = !r.retournee; r.vir = r.alt = null;
+}
+function orienter(r, inverse) { if (r && !!r.inverse !== inverse) { retourner(r); r.inverse = inverse; } }
+
 // Lien d'une route : département, numéro (ou nom) et un point du tracé. Ce point permet de la retrouver même après un recalcul.
 const code = r => r.dep + '-' + ((r.ref.split(' · ')[0] || r.nom || 'route').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, r.ref ? '' : '-').slice(0, 40).replace(/-$/, ''));
-const lien = r => { const p = r.pts[r.pts.length >> 1]; return `${location.origin}${location.pathname}?route=${code(r)}-${p[0].toFixed(4)},${p[1].toFixed(4)}`; };
+const lien = r => { const p = r.pts[r.pts.length >> 1]; return `${location.origin}${location.pathname}?route=${code(r)}-${p[0].toFixed(4)},${p[1].toFixed(4)}${r.inverse ? '&sens=inverse' : ''}`; };
 function routeDuLien(q = new URLSearchParams(location.search).get('route')) {                 // route demandée par l'adresse, null si elle est introuvable, undefined si rien n'est demandé
   if (!q) return;
   const m = q.match(/^(.*?)-(\d+\.\d+),(-?\d+\.\d+)$/); if (!m) return null;
@@ -347,15 +356,15 @@ let avant = null;
 const defileurs = () => [$('defile'), document.querySelector('aside')];
 function memoriser() { avant ??= {centre: carte.getCenter(), zoom: carte.getZoom(), haut: defileurs().map(e => e.scrollTop)}; }
 function fermer() {
-  choisie = null; profiler(); adresse(null); gSel.clearLayers(); $('recherche').hidden = false; $('fiche').hidden = true;
+  orienter(choisie, false); choisie = null; profiler(); adresse(null); gSel.clearLayers(); $('recherche').hidden = false; $('fiche').hidden = true;
   if (!avant) return;
   const v = avant; avant = null;
   carte.stop().setView(v.centre, v.zoom, {animate: false}); dessiner();
   defileurs().forEach((e, i) => e.scrollTop = v.haut[i]);
 }
 const aller = p => `https://www.google.com/maps/dir/?api=1&destination=${p[0]},${p[1]}`;
-function ouvrir(r) {
-  memoriser(); choisie = r; gSel.clearLayers(); adresse(r);
+function ouvrir(r, inverse = false, cadrer = true) {
+  memoriser(); if (choisie !== r) orienter(choisie, false); orienter(r, inverse); choisie = r; gSel.clearLayers(); adresse(r);
   const parts = [r.serres, r.moyens, r.larges].map((n, i) => [TYPES[i][0], n, TYPES[i][1]]);
   const haut = Math.max(r.haut, ...r.cols.map(c => c[1])), al = [];
   if (r.hiver) al.push('Fermeture hivernale signalée.'); else if (haut >= 1500) al.push(`Passage à ${nb(haut)} m : la route peut être fermée l'hiver.`);
@@ -368,18 +377,23 @@ function ouvrir(r) {
     <div class="barre">${parts.filter(p => p[1]).map(p => `<i style="flex:${p[1]};background:var(${p[2]})"></i>`).join('')}</div>
     <div class="leg">${parts.map(p => `<span><i style="background:var(${p[2]})"></i>${p[0]} : ${p[1]}</span>`).join('')}</div>
     ${r.codeProfil ? `<div class="profil" id="profil"></div>` : '<p class="d">Relief non affiché : mesures incohérentes sur cette route.</p>'}
+    <button class="btn" id="inverser" type="button" aria-pressed="${!!r.inverse}">⇄ Inverser le sens</button>
     <fieldset class="choix"><legend>Colorer la route par</legend>${[['virages', 'type de virage'], ['note', 'note']].map(o => `<label><input type="radio" name="couleur" value="${o[0]}"${couleur === o[0] ? ' checked' : ''}>${o[1]}</label>`).join('')}</fieldset>
     ${r.cols.length ? `<p>Cols : ${r.cols.map(c => esc(c[0]) + (c[1] ? ` (${nb(c[1])} m)` : '')).join(', ')}</p>` : ''}
     ${al.map(a => `<p class="alerte">${esc(a)}</p>`).join('')}
     <div class="actions"><button class="btn fort" id="gpx" type="button">Télécharger le GPX</button><a class="btn" target="_blank" rel="noopener" href="${aller(r.pts[0])}">Aller au départ</a><a class="btn" target="_blank" rel="noopener" href="${aller(r.pts.at(-1))}">Aller à l'autre bout</a></div>`);
   $('gpx').onclick = () => gpx(r);
+  $('inverser').onclick = () => {                        // même fiche, même endroit : seul le sens change
+    const haut = defileurs().map(e => e.scrollTop); ouvrir(r, !r.inverse, false);
+    defileurs().forEach((e, i) => e.scrollTop = haut[i]); $('inverser').focus({preventScroll: true});
+  };
   $('partager').onclick = e => partager(r, e.currentTarget);
   document.querySelectorAll('[name=couleur]').forEach(e => e.onchange = () => { couleur = e.value; try { localStorage.setItem('virages.couleur', couleur); } catch {} dessiner(); });
   dessiner();
-  carte.fitBounds(r.bornes, {padding: [40, 40], maxZoom: 16});
+  if (cadrer) carte.fitBounds(r.bornes, {padding: [40, 40], maxZoom: 16});
 }
 function ouvrirCircuit(c) {
-  memoriser(); choisie = null; profiler(); adresse(null); gSel.clearLayers(); carte.setView([c[1], c[2]], 14); dessiner();
+  memoriser(); orienter(choisie, false); choisie = null; profiler(); adresse(null); gSel.clearLayers(); carte.setView([c[1], c[2]], 14); dessiner();
   montrer(`<h2>${esc(c[0])}</h2><div class="d">Circuit asphalté, ${esc(D.departements[c[3]])}</div>
     <p class="alerte"><b>${STATUT[c[6]]}.</b> ${esc(c[7])}${c[8] ? ` <a href="${esc(c[8])}" target="_blank" rel="noopener" style="color:var(--accent)">Source</a>` : ''}</p>
     <p class="d">Vérifié en ligne le ${new Date(D.circuits_verifies).toLocaleDateString('fr-FR')}, sans contact direct avec le circuit. Dates, tarifs, niveau exigé et limite de bruit changent : confirmez avant de partir.</p>

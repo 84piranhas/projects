@@ -30,6 +30,7 @@ Témoin : la route des 17 tournants (D 91, Yvelines) doit sortir première d'Îl
 de 4 m ignorées. Les points sont demandés par carreaux de 5 km, car le service de l'IGN perd en précision quand ils sont dispersés. Contrôles :
 17 tournants 63 m, Alpe d'Huez (La Garde – Huez) +636 m, Iseran 2 764 m. Une pente de plus de 25 % sur 100 m fait écarter la mesure.
 Le relief ne compte pas dans la note.
+Le sens des tracés dans les données est celui d'OpenStreetMap, donc arbitraire : la page les retourne pour partir du bout le plus bas.
 
 ## Recherche de ville
 

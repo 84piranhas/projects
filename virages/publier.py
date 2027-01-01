@@ -105,7 +105,6 @@ for s in S:
     nom = next((n for n, l in s['noms'] if l > 0.35 * tot and re.match(r'(Route|Strada|Corniche|Lacets|Montée|Col|Côte)\b', n)
                 and not re.match(r'Route (Départementale|Nationale|Forestière|Communale)?\s*[DNRC]?\s*\d*$', n)), '')
     a, b = proche(s['x'][0], s['y'][0]), proche(s['x'][-1], s['y'][-1])
-    if (s['x'][0], s['y'][0]) > (s['x'][-1], s['y'][-1]): a, b = b, a
     pc = {}
     for i in {j for l in AC.query_ball_point(np.column_stack((s['x'], s['y']))[::5], 80) for j in l}: pc[cols[i][2]] = cols[i][3]
     pc = sorted(pc.items(), key=lambda c: -c[1])[:4]
