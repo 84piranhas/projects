@@ -14,11 +14,14 @@
 :root{--panel:#fffffff5;--text:#1c1d21;--muted:#62646c;--line:#dfe0e4;--soft:#f1f2f4;--accent:#b93f10;--n1:#e0a100;--n2:#e8622c;--n3:#c21f4e;--n4:#6a1b8a;--circuit:#0b6fb8}
 @media (prefers-color-scheme:dark){:root{--panel:#212329f5;--text:#eff0f3;--muted:#a6a8b1;--line:#3b3e47;--soft:#2d3038;--accent:#ff8a58;--n1:#ffd04d;--n2:#ff8a4a;--n3:#ff5b86;--n4:#cf8bf0;--circuit:#5bb5f5}
 .fond{filter:grayscale(1) invert(1) brightness(.8) contrast(.85)}}
-*{box-sizing:border-box}html,body{margin:0;height:100%}
-body{color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--soft)}
-#carte{position:absolute;inset:0 0 0 360px;background:var(--soft)}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
+/* Hauteur visible. Safari sur iPhone garde parfois une taille périmée : on prend la plus grande mesure connue (--h vient du script). */
+:root{--haut:max(100vh,var(--h,0px))}@supports (height:100dvh){:root{--haut:max(100dvh,var(--h,0px))}}
+:root{--fond:#fff}@media (prefers-color-scheme:dark){:root{--fond:#212329}}html{background:var(--fond)}
+body{color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:inherit}
+#carte{position:fixed;top:0;left:360px;right:0;height:var(--haut);background:var(--soft)}
 @media (prefers-color-scheme:light){.fond{filter:grayscale(.9) brightness(1.04)}}
-aside{position:absolute;inset:0 auto 0 0;width:360px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column}
+aside{position:fixed;top:0;left:0;width:360px;height:var(--haut);overscroll-behavior:contain;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column}
 .tete{padding:14px 18px 12px;border-bottom:1px solid var(--line)}
 .retour{color:var(--muted);font-size:12px;text-decoration:none}
 h1{font-size:22px;margin:2px 0;letter-spacing:-.02em}.sous{margin:0;color:var(--muted);font-size:13px}
@@ -56,9 +59,12 @@ details{padding:12px 18px 18px;font-size:12.5px;color:var(--muted)}summary{curso
 .profil svg{display:block;width:100%;height:76px;margin:4px 0;touch-action:pan-y;cursor:crosshair}.profil b{color:var(--text)}
 #bascule{display:none}
 @media (max-width:760px){
- #carte{inset:0 0 45vh 0}aside{inset:auto 0 0 0;width:auto;height:45vh;border-right:0;border-top:1px solid var(--line)}
- body.replie #carte{bottom:58px}body.replie aside{height:58px;overflow:hidden}
- aside{overflow-y:auto;display:block}.defile{overflow:visible}.tete{padding:8px 16px;min-height:58px;position:sticky;top:0;background:var(--panel);z-index:2}.sous{display:none}h1{font-size:18px;margin:0}
+ :root{--coupe:calc(var(--haut)*.55)}@supports (width:round(down,1px,1px)){:root{--coupe:round(down,calc(var(--haut)*.55),1px)}}
+ #carte{left:0;height:var(--coupe)}aside{top:var(--coupe);right:0;width:auto;height:calc(var(--haut) - var(--coupe));border-right:0;border-top:1px solid var(--line)}
+ body.replie #carte{height:calc(var(--haut) - 58px)}body.replie aside{top:calc(var(--haut) - 58px);height:58px;overflow:hidden}
+ /* Safari sur iPhone ne redessine pas la dernière ligne de pixels du panneau : ce liseré la couvre. */
+ body::after{content:"";position:fixed;left:0;right:0;bottom:-1px;height:4px;background:var(--fond);z-index:5;pointer-events:none;transform:translateZ(0)}
+ aside{overflow-y:auto;display:block}.defile{overflow:visible}.tete{padding:8px 16px;min-height:58px;position:sticky;top:0;background:var(--fond);z-index:2}.sous{display:none}h1{font-size:18px;margin:0}
  #bascule{display:block;position:absolute;right:14px;top:12px}
  .legende{bottom:auto;top:10px;left:auto;right:10px}select{font-size:16px}
 }
@@ -112,7 +118,10 @@ const TYPES = [['Serrés, moins de 30 m de rayon', '--n3'], ['Moyens, 30 à 70 m
 let couleur = 'virages';                 // coloration de la route sélectionnée : 'virages' ou 'note'
 try { couleur = localStorage.getItem('virages.couleur') === 'note' ? 'note' : 'virages'; } catch {}
 const varNote = n => PALIERS.find(p => n >= p[0])[1];
-const ZOOM_TOUT = 9, ZOOM_ZONES = 8;     // en dessous de ZOOM_TOUT, seules les meilleures routes sont tracées
+const ZOOM_ZONES = 8;
+// Épaisseur et opacité des routes : de loin, celles notées moins de 60 sont tracées plus fines et plus pâles.
+const trace = (z, note) => note >= 60 ? [z >= 9 ? 4 : z >= 7 ? 2.5 : 1.5, .9] : z >= 10 ? [4, .9] : z >= 9 ? [3, .8] : z >= 7 ? [1.8, .65] : [1, .55];
+let dessin = '';                         // ce qui est déjà tracé : inutile de refaire la même chose après un simple déplacement
 
 const carte = L.map('carte', {preferCanvas: true, zoomControl: false, minZoom: 5, zoomSnap: .5}).fitBounds([[41.3, -5.2], [51.1, 9.6]]);
 L.control.zoom({position: 'topleft', zoomInTitle: 'Zoomer', zoomOutTitle: 'Dézoomer'}).addTo(carte);
@@ -226,12 +235,16 @@ function garde(r) {
 function dessiner() {
   if (!D) return;
   const z = carte.getZoom(), vue = carte.getBounds().pad(.15), reg = $('region').value;
-  const f = R.filter(garde), detail = z >= ZOOM_TOUT;
-  const vis = f.filter(r => vue.intersects(r.bornes) && (detail || r.note >= 60 || r.rang && r.rang <= 40));
-  gRoutes.clearLayers(); const estompe = choisie && couleur === 'virages';
+  const f = R.filter(garde);
+  const vis = f.filter(r => vue.intersects(r.bornes));
+  const estompe = choisie && couleur === 'virages';
+  const cle = [z, !!estompe, css('--n1'), vis.length, vis.reduce((h, r) => (h * 31 + r.i) | 0, 7)].join();
+  if (cle !== dessin) {
+  dessin = cle; gRoutes.clearLayers(); const teinte = Object.fromEntries(['--muted', ...PALIERS.map(p => p[1])].map(v => [v, css(v)]));
   for (const r of vis.slice().reverse())
-    L.polyline(r.pts, {renderer: toile, color: css(estompe ? '--muted' : varNote(r.note)), weight: detail ? 4 : z >= 7 ? 2.5 : 1.5, opacity: estompe ? .45 : .9})
+    L.polyline(r.pts, {renderer: toile, color: teinte[estompe ? '--muted' : varNote(r.note)], weight: trace(z, r.note)[0], opacity: estompe ? .45 : trace(z, r.note)[1]})
       .bindTooltip(`<b>${esc(titre(r))}</b><br>${r.n} virages sur ${nb(r.km, 1)} km, note ${r.note}`, {sticky: true}).on('click', e => { L.DomEvent.stop(e); ouvrir(r); }).addTo(gRoutes);
+  }
   tousZones.forEach(m => z <= ZOOM_ZONES && (!reg || m.reg === reg) ? m.addTo(gZones).bringToBack() : gZones.removeLayer(m));
   gCirc.clearLayers();
   if ($('circuits').checked) for (const c of D.circuits) {
@@ -309,6 +322,13 @@ $('region').onchange = () => {
   carte.fitBounds(b.isValid() ? b : [[41.3, -5.2], [51.1, 9.6]], {animate: false}); dessiner();
 };
 carte.on('moveend', dessiner);
+// Hauteur réellement visible, remesurée à chaque changement (barres de Safari, rotation, retour sur la page).
+function mesurer() { document.documentElement.style.setProperty('--h', Math.floor(Math.max(innerHeight, visualViewport && visualViewport.scale === 1 ? visualViewport.height : 0)) + 'px'); }
+const remesurer = () => { mesurer(); setTimeout(mesurer, 350); };
+for (const e of ['resize', 'orientationchange', 'pageshow', 'focus']) addEventListener(e, remesurer);
+document.addEventListener('visibilitychange', remesurer); document.querySelector('aside').addEventListener('touchend', remesurer, {passive: true});
+visualViewport?.addEventListener('resize', remesurer); remesurer();
+new ResizeObserver(() => carte.invalidateSize({pan: false})).observe($('carte'));
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', dessiner);
 </script>
 </body>
