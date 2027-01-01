@@ -522,11 +522,15 @@ function musique(joue) {
 }
 
 /* ---------- Commandes ---------- */
+// Consignes à l'écran : boutons A et B en tactile, touches correspondantes au clavier ; le dernier appareil utilisé l'emporte
+let tactile = matchMedia('(pointer: coarse)').matches;
+const bouton = b => tactile ? b : b === 'A' ? 'ESPACE' : 'C';
 const TOUCHES = { ArrowLeft:'gauche', ArrowRight:'droite', ArrowUp:'haut', ArrowDown:'bas', KeyX:'a', Space:'a', KeyC:'b', ShiftLeft:'b', ShiftRight:'b' };
 const clav = {}, tact = {}, k = {}; let fronts = [];
 const sync = () => ['gauche','droite','haut','bas','a','b'].forEach(n => { const v = !!(clav[n] || tact[n]); if (v && !k[n]) fronts.push(n); k[n] = v; });
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
+  tactile = false;
   const n = TOUCHES[e.code];
   if (n) { e.preventDefault(); audio(); clav[n] = true; sync(); return; }
   if (e.repeat) return;
@@ -552,7 +556,7 @@ function doigt() {
   sync(); for (const el of PADS) el.classList.toggle('on', !!tact[el.id]);
 }
 addEventListener('pointerdown', e => {
-  audio();
+  audio(); if (e.pointerType === 'touch') tactile = true;
   if (e.pointerType === 'mouse') { if (e.target === cv && ecran !== 'course') fronts.push('a'); return; }
   const dansBouton = id => { const r = document.getElementById(id).getBoundingClientRect(); return e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom; };
   if (dansBouton('start')) return fronts.push('start');
@@ -739,16 +743,16 @@ function dessiner() {
     for (const q of s.slice(1)) for (let i = 0; i < q.h.length; i += 8) rect(0, 9 + (q.x0 + i) / c.arrivee * 142, 66 - Math.round(q.h[i] / 6), 1, 1);
     for (const b of c.arcs) for (let a = .5; a < 4.7; a += .2) rect(0, 9 + (b.x + Math.sin(a) * b.r) / c.arrivee * 142, 66 - Math.round((b.y - Math.cos(a) * b.r) / 6), 1, 1);
     ['A', 'B', 'C'].forEach((n, i) => { texte((i === niveau ? '> ' : '  ') + 'NIVEAU ' + n + '  ' + Moto.LIMITES[choix][i] + ' S', 26, 82 + i * 11); });
-    const r = +lire(cle()); texte('RECORD ' + (r ? chrono(r) : "-'--.--"), null, 119); texte('A POUR PARTIR', null, 132, 1);
+    const r = +lire(cle()); texte('RECORD ' + (r ? chrono(r) : "-'--.--"), null, 119); texte(bouton('A') + ' POUR PARTIR', null, 132, 1);
     return;
   }
   fond(camX, camY); decor(j.c); objets(); if (adv) rival(); moto(); tableau();
   if (ecran === 'course') {
-    if (pause) boite(['PAUSE', 'A : REPRENDRE', 'B : MENU']);
+    if (pause) boite(['PAUSE', bouton('A') + ' : REPRENDRE', bouton('B') + ' : MENU']);
     else if (depart > 0) { rect(0, 68, 36, 24, 24); texte(Math.ceil(depart / 50), 74, 41, 3, 3); }
     else if (msgT) boite([message], 24);
-  } else if (j.perdu) boite(['TEMPS ÉCOULÉ', 'A : RECOMMENCER', 'B : MENU']);
-  else boite([adv ? (adv.fini ? 'BATTU...' : 'GAGNÉ !') : 'ARRIVÉE !', chrono(j.images), record ? 'NOUVEAU RECORD' : 'RECORD ' + chrono(+lire(cle()) || j.images), 'CHUTES : ' + j.chutes, choix < Moto.CIRCUITS.length - 1 ? 'A : CIRCUIT ' + (choix + 2) : 'A : MENU'], 20);
+  } else if (j.perdu) boite(['TEMPS ÉCOULÉ', bouton('A') + ' : RECOMMENCER', bouton('B') + ' : MENU']);
+  else boite([adv ? (adv.fini ? 'BATTU...' : 'GAGNÉ !') : 'ARRIVÉE !', chrono(j.images), record ? 'NOUVEAU RECORD' : 'RECORD ' + chrono(+lire(cle()) || j.images), 'CHUTES : ' + j.chutes, choix < Moto.CIRCUITS.length - 1 ? bouton('A') + ' : CIRCUIT ' + (choix + 2) : bouton('A') + ' : MENU'], 20);
 }
 
 /* ---------- Boucle principale ---------- */
