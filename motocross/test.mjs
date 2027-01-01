@@ -62,6 +62,16 @@ M.CIRCUITS.forEach(c => {
   }
 }
 
+// Mini-motards : un par salto complet réussi, quatre au plus, aucun sans salto, tous perdus à la chute
+{
+  const c = { ...M.CIRCUITS[0], surfaces: [{ x0: 0, h: Array(3000).fill(0) }], sable: [], pierres: [], objets: [], ressorts: [], arcs: [], arrivee: 1e9 };
+  const j = M.course(0, 0); Object.assign(j, { c, s: c.surfaces[0], temps: 1e9 });
+  const poser = (rot, a) => { Object.assign(j, { etat: 'air', x: 100, y: 1, vx: 2, vy: -1, a, rot, av: 0, pousse: 0 }); for (let i = 0; i < 5 && j.etat === 'air'; i++) M.step(j, {}); return j.motards; };
+  const r = [poser(0, 0), poser(200, 0), poser(360, 0), poser(-360, 0), poser(720, 0), poser(360, 0), poser(0, 180)], attendu = [0, 0, 1, 2, 4, 4, 0];
+  const bon = r.join() === attendu.join(); ok &&= bon;
+  console.log(bon ? 'ok   ' : 'ÉCHEC', 'mini-motards :', r.join(' → '));
+}
+
 // Chaque grande boucle doit s'attraper avec une seule nitro tirée juste avant le sommet
 M.CIRCUITS.forEach((c, n) => c.arcs.forEach(b => {
   let largeur = 0; const pic = b.x - 42;

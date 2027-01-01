@@ -185,7 +185,7 @@ const Moto = (() => {
   ];
   // Temps accordés en secondes, niveaux A (facile), B, C (difficile)
   const LIMITES = [[50, 41, 34], [77, 57, 46], [80, 53, 45], [47, 37, 32], [58, 41, 35], [57, 42, 35], [60, 42, 36], [66, 47, 41]];
-  const AJOUT_T = 5, AJOUT_N = 5;
+  const AJOUT_T = 5, AJOUT_N = 5, MOTARDS_MAX = 4;
 
   /* ---------- Terrain ---------- */
   const dans = (s, x) => x >= s.x0 && x < s.x0 + s.h.length - 1;
@@ -214,7 +214,7 @@ const Moto = (() => {
     const c = CIRCUITS[n];
     return { c, etat: 'sol', s: c.surfaces[0], x: 60, y: 0, v: 0, vx: 0, vy: 0, a: 0, cabre: 0, av: 0, rot: 0,
       nitros: REG.nitros, S: 0, R: false, jet: false, pris: new Set(), faits: new Set(), temps: LIMITES[n][niveau] * 60,
-      images: 0, minuterie: 0, bride: 1, evt: [], fini: false, perdu: false, chutes: 0, bPrec: false, feu: 0, pousse: 0, axe: 0, libre: 0, sens: 1, ecartArc: 0, miroir: false };
+      images: 0, minuterie: 0, bride: 1, evt: [], fini: false, perdu: false, chutes: 0, motards: 0, bPrec: false, feu: 0, pousse: 0, axe: 0, libre: 0, sens: 1, ecartArc: 0, miroir: false };
   }
 
   function centre(j) { // centre de la moto, à 7 px au-dessus du sol
@@ -240,7 +240,7 @@ const Moto = (() => {
     const m = centre(j);
     j.x = m.x; j.y = m.y - 7; j.a = m.a;
     j.etat = 'chute'; j.minuterie = 85; j.chutes++;
-    j.vx = Math.min(1.2, Math.max(0, j.vx)); j.vy = 1.1; j.S = 0; j.R = false; j.jet = false; j.miroir = false; j.cabre = 0; j.feu = 0; j.pousse = 0;
+    j.vx = Math.min(1.2, Math.max(0, j.vx)); j.vy = 1.1; j.S = 0; j.R = false; j.jet = false; j.motards = 0; j.miroir = false; j.cabre = 0; j.feu = 0; j.pousse = 0;
     j.evt.push('chute');
   }
 
@@ -348,6 +348,8 @@ const Moto = (() => {
         if (d > 25) j.v *= 0.65;
         j.etat = 'sol'; j.a = p; j.cabre = 0;
         j.evt.push('reception');
+        // Chaque salto complet bien réceptionné ajoute un mini-motard, purement décoratif ; une chute les fait tous partir
+        if (tours >= 1 && j.motards < MOTARDS_MAX) { j.motards = Math.min(MOTARDS_MAX, j.motards + tours); j.evt.push('motard'); }
         if (tours >= 2 && !j.jet) { j.jet = true; j.evt.push('jet'); }
       }
     }
@@ -468,6 +470,7 @@ function tourner(d, cx, cy) {
   return r;
 }
 const MOTO = tourner(DESSIN, 8.5, 10), CORPS = tourner(PILOTE, 5, 5);
+const MINI = tourner(['....##...', '....##...', '...###...', '...#.##..', '.##.#.##.', '#..###..#', '#..#.#..#', '.##...##.'], 4.5, 4);
 const OMBRE = tourner(DESSIN.map(l => l.replace(/[^.]/g, 'o')), 8.5, 10); // l'adversaire, en silhouette
 function lutin(t, x, y, a, miroir) {
   const im = k => t[((Math.round(k / 7.5) % 48) + 48) % 48]; x = Math.round(x - 17); y = Math.round(y - 17);
@@ -502,6 +505,7 @@ const SONS = {
   nitro: () => bruit(.4, .08), chute: () => { bruit(.5, .11); note(300, .45, .06, 'square', 0, 60); }, choc: () => bruit(.12, .08),
   ressort: () => note(180, .28, .05, 'square', 0, 900), objet: () => { note(988, .07); note(1319, .18, .05, 'square', ctx ? ctx.currentTime + .07 : 0); },
   jet: () => [659, 784, 988, 1319].forEach((f, i) => note(f, .12, .05, 'square', ctx ? ctx.currentTime + i * .08 : 0)),
+  motard: () => { note(784, .08, .05); note(1175, .16, .05, 'square', ctx ? ctx.currentTime + .08 : 0); },
   reception: () => bruit(.05, .04), boucle: () => note(784, .1, .04),
   arrivee: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => note(f, .18, .06, 'square', ctx ? ctx.currentTime + i * .13 : 0)),
   perdu: () => [392, 330, 262, 196].forEach((f, i) => note(f, .25, .06, 'square', ctx ? ctx.currentTime + i * .2 : 0)),
@@ -569,11 +573,11 @@ for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { if (d
 addEventListener('pointerup', audio); addEventListener('contextmenu', e => e.preventDefault());
 
 /* ---------- Déroulement ---------- */
-let ecran = 'titre', choix = 0, niveau = 0, j = null, depart = 0, pause = false, camX = 0, camY = 0, t = 0, message = '', msgT = 0, record = false, attente = 0, duel = false, adv = null;
+let ecran = 'titre', choix = 0, niveau = 0, j = null, depart = 0, pause = false, camX = 0, camY = 0, t = 0, message = '', msgT = 0, record = false, attente = 0, duel = false, adv = null, trace = [], plusUn = 0;
 const cle = () => 'record5:' + choix; // changer le numéro quand les tracés changent
 const chrono = n => { const s = n / 60, m = Math.floor(s / 60); return m + "'" + (s % 60).toFixed(2).padStart(5, '0'); };
 function lancer() {
-  j = Moto.course(choix, niveau); adv = null;
+  j = Moto.course(choix, niveau); adv = null; trace = []; plusUn = 0;
   if (duel) { adv = Moto.rival(choix, niveau); }
   ecran = 'course'; depart = 150; pause = false; camX = 10; camY = -40; msgT = 0; record = false; fronts = []; }
 function avancer() {
@@ -601,9 +605,14 @@ function avancer() {
   if (!j.perdu) Moto.step(j, j.fini ? { a: false } : k);
   for (const e of j.evt) {
     if (SONS[e]) SONS[e]();
+    if (e === 'motard') plusUn = 50;
     if (e === 'jet') { message = 'JET !'; msgT = 70; }
   }
   j.evt.length = 0;
+  // Trace de la moto, un point par pixel parcouru : les mini-motards la suivent à distance fixe
+  const c = Moto.centre(j), d = trace[trace.length - 1];
+  if (!d || Math.hypot(c.x - d.x, c.y - d.y) >= 1) { trace.push({ ...c, miroir: j.miroir }); if (trace.length > 90) trace.shift(); }
+  if (plusUn) plusUn--;
   camera(); if (msgT) msgT--;
   if (ecran === 'course' && (j.fini || j.perdu)) {
     ecran = 'fin'; attente = 40;
@@ -688,6 +697,16 @@ function flammes(q, x, y, angle) {
   const a = angle * Math.PI / 180;
   for (let i = 0; i < 7; i++) { const d = 12 + i * 2 + (t % 3), e = (i * 5 + t) % 5 - 2; rect(i % 2 ? 3 : 0, x - Math.cos(a) * d + Math.sin(a) * e, y + Math.sin(a) * d + Math.cos(a) * e, 2, 2); }
 }
+function motards() {
+  for (let i = j.motards; i >= 1; i--) {
+    let reste = 7 + 13 * i, q = trace.length - 1;
+    while (q > 0 && reste > 0) { reste -= Math.hypot(trace[q].x - trace[q - 1].x, trace[q].y - trace[q - 1].y); q--; }
+    const p = trace[q]; if (!p || reste > 0) continue;
+    const a = p.a * Math.PI / 180; // roues posées sur la même piste que celles de la moto
+    lutin(MINI, p.x + 3 * Math.sin(a) - camX, H - HUD - (p.y - 3 * Math.cos(a) - camY), p.a, p.miroir);
+  }
+  if (plusUn) { const m = Moto.centre(j); texte('+1', Math.round(m.x - camX) - 5, Math.round(H - HUD - (m.y - camY)) - 22 - ((50 - plusUn) >> 3)); }
+}
 function rival() {
   // Son stock de nitros, en haut de l'écran ; l'étiquette s'inverse quand il en brûle une
   if (!adv.fini && !j.fini) {
@@ -746,7 +765,7 @@ function dessiner() {
     const r = +lire(cle()); texte('RECORD ' + (r ? chrono(r) : "-'--.--"), null, 119); texte(bouton('A') + ' POUR PARTIR', null, 132, 1);
     return;
   }
-  fond(camX, camY); decor(j.c); objets(); if (adv) rival(); moto(); tableau();
+  fond(camX, camY); decor(j.c); objets(); if (adv) rival(); motards(); moto(); tableau();
   if (ecran === 'course') {
     if (pause) boite(['PAUSE', bouton('A') + ' : REPRENDRE', bouton('B') + ' : MENU']);
     else if (depart > 0) { rect(0, 68, 36, 24, 24); texte(Math.ceil(depart / 50), 74, 41, 3, 3); }
