@@ -47,7 +47,7 @@ select{width:100%;font:inherit;color:var(--text);background:var(--soft);border:1
 :focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .note{font-weight:700;font-size:15px;height:30px;border-radius:7px;display:grid;place-items:center;border:2px solid currentColor;font-variant-numeric:tabular-nums}
 .t{font-weight:600}.d{color:var(--muted);font-size:12.5px}
-.fiche{padding:14px 18px}.fiche h2{font-size:18px;margin:10px 0 2px;letter-spacing:-.01em}
+.fiche{padding:14px 18px;position:relative}#partager{position:absolute;right:18px;top:14px}.fiche h2{font-size:18px;margin:10px 0 2px;letter-spacing:-.01em}
 .chiffres{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
 .chiffres div{font-size:12px;color:var(--muted)}.chiffres b{display:block;font-size:20px;color:var(--text);font-variant-numeric:tabular-nums}
 .barre{display:flex;gap:2px;height:12px;margin:4px 0 6px}.barre i{display:block;border-radius:2px}
@@ -187,6 +187,9 @@ fetch('data/routes.json').then(r => { if (!r.ok) throw Error(r.status); return r
     c.reg = z[2]; tousZones.push(c);
   });
   dessiner();
+  const demandee = routeDuLien();
+  if (demandee) ouvrir(demandee);
+  else if (demandee === null) { adresse(null); const p = document.createElement('p'); p.className = 'alerte'; p.style.margin = '12px 18px 0'; p.textContent = "La route de ce lien est introuvable : elle a peut-être été retirée du site."; $('recherche').prepend(p); }
 }).catch(e => { console.error(e); $('sous').textContent = "Les routes n'ont pas pu être chargées. Rechargez la page ; si cela persiste, vérifiez votre connexion."; });
 
 function legender() {
@@ -268,6 +271,34 @@ function reglages() {                    // textes du curseur et de « Plus de f
 }
 function toutAfficher() { $('seuil').value = 0; for (const [id, v] of Object.entries(VIDES)) $(id).value = v; dessiner(); }
 
+// Lien d'une route : département, numéro (ou nom) et un point du tracé. Ce point permet de la retrouver même après un recalcul.
+const code = r => r.dep + '-' + ((r.ref.split(' · ')[0] || r.nom || 'route').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, r.ref ? '' : '-').slice(0, 40).replace(/-$/, ''));
+const lien = r => { const p = r.pts[r.pts.length >> 1]; return `${location.origin}${location.pathname}?route=${code(r)}-${p[0].toFixed(4)},${p[1].toFixed(4)}`; };
+function routeDuLien(q = new URLSearchParams(location.search).get('route')) {                 // route demandée par l'adresse, null si elle est introuvable, undefined si rien n'est demandé
+  if (!q) return;
+  const m = q.match(/^(.*?)-(\d+\.\d+),(-?\d+\.\d+)$/); if (!m) return null;
+  const la = +m[2], lo = +m[3], c = Math.cos(la * Math.PI / 180); let mieux = null, dMin = Infinity;
+  for (const r of R) {
+    if (!r.bornes.pad(.1).contains([la, lo]) && r.bornes.getCenter().distanceTo([la, lo]) > 2000) continue;
+    let d = Infinity;
+    for (let i = 1; i < r.pts.length; i++) {             // distance au tracé, en mètres
+      const ax = (r.pts[i - 1][1] - lo) * c, ay = r.pts[i - 1][0] - la, bx = (r.pts[i][1] - lo) * c, by = r.pts[i][0] - la, ux = bx - ax, uy = by - ay;
+      const t = Math.max(0, Math.min(1, -(ax * ux + ay * uy) / (ux * ux + uy * uy || 1))); d = Math.min(d, Math.hypot(ax + t * ux, ay + t * uy) * 111195);
+    }
+    if (code(r) !== m[1]) d += 150;                      // à distance voisine, préférer le même numéro
+    if (d < dMin) { dMin = d; mieux = r; }
+  }
+  return dMin < 400 ? mieux : null;
+}
+const TITRE = document.title;
+function adresse(r) { history.replaceState(null, '', r ? lien(r) : location.pathname); document.title = r ? `${titre(r)} — Virages` : TITRE; }
+async function partager(r, bouton) {
+  const url = lien(r), text = `${titre(r)}, ${trajet(r)} (${D.departements[r.dep]}) : ${r.n} virages sur ${nb(r.km, 1)} km`;
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { return await navigator.share({title: `${titre(r)} — Virages`, text, url}); } catch (e) { if (e.name === 'AbortError') return; } }   // annulé : rien à faire ; sinon, copier le lien
+  try { await navigator.clipboard.writeText(url); bouton.textContent = 'Lien copié'; setTimeout(() => bouton.textContent = 'Partager', 2000); }
+  catch { prompt('Lien de la route :', url); }
+}
+
 function garde(r) {
   const s = $('style').value;
   return r[$('tri').value] >= seuil() && (!$('region').value || r.reg === $('region').value) && (!s || r.style === s) && r.km >= +$('long').value && (!$('relief').value || r.relief === $('relief').value) && ($('petites').checked || !r.petite);
@@ -316,7 +347,7 @@ let avant = null;
 const defileurs = () => [$('defile'), document.querySelector('aside')];
 function memoriser() { avant ??= {centre: carte.getCenter(), zoom: carte.getZoom(), haut: defileurs().map(e => e.scrollTop)}; }
 function fermer() {
-  choisie = null; profiler(); gSel.clearLayers(); $('recherche').hidden = false; $('fiche').hidden = true;
+  choisie = null; profiler(); adresse(null); gSel.clearLayers(); $('recherche').hidden = false; $('fiche').hidden = true;
   if (!avant) return;
   const v = avant; avant = null;
   carte.stop().setView(v.centre, v.zoom, {animate: false}); dessiner();
@@ -324,14 +355,14 @@ function fermer() {
 }
 const aller = p => `https://www.google.com/maps/dir/?api=1&destination=${p[0]},${p[1]}`;
 function ouvrir(r) {
-  memoriser(); choisie = r; gSel.clearLayers();
+  memoriser(); choisie = r; gSel.clearLayers(); adresse(r);
   const parts = [r.serres, r.moyens, r.larges].map((n, i) => [TYPES[i][0], n, TYPES[i][1]]);
   const haut = Math.max(r.haut, ...r.cols.map(c => c[1])), al = [];
   if (r.hiver) al.push('Fermeture hivernale signalée.'); else if (haut >= 1500) al.push(`Passage à ${nb(haut)} m : la route peut être fermée l'hiver.`);
   if (r.moto) al.push('Restriction aux motos signalée à certaines périodes : vérifiez la réglementation locale.');
   if (r.petite) al.push('Petite route locale, souvent étroite et parfois gravillonnée.');
   else if (!r.ref) al.push('Sans numéro dans OpenStreetMap, mais classée comme route de liaison.');
-  montrer(`<h2>${esc(titre(r))}</h2><div class="d">${esc(trajet(r))}, ${esc(D.departements[r.dep])}</div>
+  montrer(`<button class="btn" id="partager" type="button">Partager</button><h2>${esc(titre(r))}</h2><div class="d">${esc(trajet(r))}, ${esc(D.departements[r.dep])}</div>
     <div class="chiffres"><div><b style="color:var(${varNote(r.note)})">${r.note}</b>note sur 100</div><div><b>${r.n}</b>virages</div><div><b>${nb(r.km, 1)}</b>km</div>
     <div><b>${nb(r.n / r.km, 1)}</b>virages par km</div><div><b>${r.ep}</b>épingles</div>${r.rang ? `<div><b>${r.rang === 1 ? '1re' : nb(r.rang) + 'e'}</b>de la région</div>` : ''}</div>
     <div class="barre">${parts.filter(p => p[1]).map(p => `<i style="flex:${p[1]};background:var(${p[2]})"></i>`).join('')}</div>
@@ -342,12 +373,13 @@ function ouvrir(r) {
     ${al.map(a => `<p class="alerte">${esc(a)}</p>`).join('')}
     <div class="actions"><button class="btn fort" id="gpx" type="button">Télécharger le GPX</button><a class="btn" target="_blank" rel="noopener" href="${aller(r.pts[0])}">Aller au départ</a><a class="btn" target="_blank" rel="noopener" href="${aller(r.pts.at(-1))}">Aller à l'autre bout</a></div>`);
   $('gpx').onclick = () => gpx(r);
+  $('partager').onclick = e => partager(r, e.currentTarget);
   document.querySelectorAll('[name=couleur]').forEach(e => e.onchange = () => { couleur = e.value; try { localStorage.setItem('virages.couleur', couleur); } catch {} dessiner(); });
   dessiner();
   carte.fitBounds(r.bornes, {padding: [40, 40], maxZoom: 16});
 }
 function ouvrirCircuit(c) {
-  memoriser(); choisie = null; profiler(); gSel.clearLayers(); carte.setView([c[1], c[2]], 14); dessiner();
+  memoriser(); choisie = null; profiler(); adresse(null); gSel.clearLayers(); carte.setView([c[1], c[2]], 14); dessiner();
   montrer(`<h2>${esc(c[0])}</h2><div class="d">Circuit asphalté, ${esc(D.departements[c[3]])}</div>
     <p class="alerte"><b>${STATUT[c[6]]}.</b> ${esc(c[7])}${c[8] ? ` <a href="${esc(c[8])}" target="_blank" rel="noopener" style="color:var(--accent)">Source</a>` : ''}</p>
     <p class="d">Vérifié en ligne le ${new Date(D.circuits_verifies).toLocaleDateString('fr-FR')}, sans contact direct avec le circuit. Dates, tarifs, niveau exigé et limite de bruit changent : confirmez avant de partir.</p>
