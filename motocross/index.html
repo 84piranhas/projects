@@ -66,9 +66,9 @@ const Moto = (() => {
   function tomber(o) { o.vy -= G; }
 
   /* ---------- Construction des circuits ---------- */
-  function circuit(nom, dessiner) {
+  function circuit(nom, dessiner, base = 0, nuages = false) { // base : altitude du départ
     const h = [], sable = [], bosses = [], surfaces = [{ x0: 0, h }], objets = [], ressorts = [], arcs = [];
-    let base = 0, fin = 0;
+    let fin = 0;
     const b = {
       plat(n) { for (let i = 0; i < n; i++) h.push(base); return b; },
       // Toutes les pentes sont à 45° ; n est la longueur totale, le reste est plat
@@ -82,6 +82,14 @@ const Moto = (() => {
       sable(n) { sable.push([h.length, h.length + n]); return b.plat(n); },
       ressort() { b.plat(14); ressorts.push({ x: h.length, s: 0 }); return b.plat(14); },
       pierre() { b.plat(12); bosses.push({ x: h.length, s: 0 }); return b.plat(12); },
+      // Dune : vague de sable aux pentes douces
+      dune(d) { const n = 5 * d; sable.push([h.length, h.length + n]); for (let i = 1; i <= n; i++) h.push(base + d * (1 - Math.cos(2 * Math.PI * i / n)) / 2); return b; },
+      // Ravin : rampe r, à-pic de profondeur d, fond de largeur l, remontée à 45° ; pont : dalle facultative à mi-chemin
+      ravin(r, d, l, fond = 'p', pont) {
+        b.tremplin(r + 30, r).falaise(d); if (pont) b.route(0, [pont]);
+        if (fond === 's') b.sable(l); else if (fond === 'r') b.plat(l >> 1).pierre().plat(l >> 1); else b.plat(l);
+        return b.pente(d, d).plat(50);
+      },
       table(d, n) { return b.pente(d, d).plat(n).pente(d, -d); },
       falaise(d) { base -= d; return b; }, // le sol s'arrête net
       // Route en hauteur : suite de dalles [écart, hauteur, profil, bonus]. Profil : -n plat, /n montée, \\n descente, ^n bosse
@@ -103,88 +111,92 @@ const Moto = (() => {
       section(rampe, routes, sol, d = 0) {
         b.tremplin(rampe + 24, rampe).falaise(d);
         for (const [dx, dalles] of routes) b.route(dx, dalles);
-        for (const m of sol.split(' ')) { const n = +m.slice(1); m[0] === 's' ? b.sable(n) : m[0] === 'b' ? b.butte(2 * n + 24, n) : m[0] === 'r' ? b.pierre() : b.plat(n); }
+        for (const m of sol.split(' ')) { const n = +m.slice(1); m[0] === 's' ? b.sable(n) : m[0] === 'b' ? b.butte(2 * n + 24, n) : m[0] === 'r' ? b.pierre() : m[0] === 'd' ? b.dune(n) : b.plat(n); }
         return b.plat(Math.max(0, fin + 50 - h.length)).plat(20);
       },
       objet(type, dx, haut = 10) { objets.push({ type, x: h.length + dx, y: base + haut }); return b; }
     };
     b.plat(120); dessiner(b); b.plat(60);
     const arrivee = h.length; b.plat(260);
-    return { nom, surfaces, sable, pierres: bosses, objets, ressorts, arcs, arrivee };
+    return { nom, nuages, surfaces, sable, pierres: bosses, objets, ressorts, arcs, arrivee };
   }
 
+  // Escalier de n dalles, chacune accessible depuis la précédente sans nitro
+  const escalier = (h, n, pas, bonus = {}) => Array.from({ length: n }, (_, i) => [i ? 42 : 30, h + i * pas, '-36 /24', bonus[i] ? [[bonus[i], 20]] : []]);
+
   const CIRCUITS = [
+    // Collines : une succession de buttes vertes de toutes tailles, sans sable
     circuit('COLLINES', b => {
-      b.butte(70, 14).butte(70, 16).plat(30).objet('N', 0).butte(60, 18).plat(40);
-      b.section(40, [[0, [[30, 38, '-80 /22', [['N', 40]]], [44, 46, '\\12 -60 /22', [['S', 45]]], [44, 52, '-100 /24', [['T', 50]]]]]], 's130 p60 r p40 s130');
-      b.montagne(56, 40, 'R').plat(60).objet('N', 0).table(46, 60).plat(40);
-      b.section(44, [[0, [[30, 42, '-80 /22', [['N', 40]]], [95, 106, '-60 ^16 -60', [['T', 76, 30], ['S', 130]]]]], [330, [[0, 40, '-70 ^14 -50 /24', [['N', 50]]], [44, 52, '/28'], [46, 64, '-70 ^16 -50']]]], 'p120 s160 r p60 s140');
-      b.montagne(64, 42, 'T').plat(50).objet('N', 0).butte(50, 16).butte(50, 16).plat(20);
-      b.section(36, [[0, [[30, 36, '-70 /20'], [42, 46, '\\12 -80']]]], 's100 p60').butte(60, 16).plat(60);
+      b.butte(50, 14).butte(64, 22).plat(20).objet('N', 0).butte(80, 32).butte(50, 16).plat(20);
+      b.section(36, [[0, [[30, 46, '-70 /20', [['N', 35]]], [44, 58, '\\12 -70 /20', [['S', 45]]], [44, 66, '-60 ^14 -50', [['N', 74, 28]]]]]], 'p50 b14 p20 b18 p20 b14');
+      b.montagne(50, 40, 'R').butte(70, 26).plat(20).objet('N', 0).butte(100, 42).butte(60, 20).table(34, 60).butte(84, 34).plat(30);
+      b.section(40, [[0, [[30, 50, '-60 ^14 -50 /22', [['N', 30]]], [44, 64, '-90', [['T', 50]]]]], [150, [[0, 122, '-70 /20', [['S', 35]]], [44, 134, '-80', [['N', 45]]]]]], 'p50 b18 b22 p20 r b16 b20');
+      b.butte(60, 20).butte(90, 38).plat(20).objet('N', 0).montagne(60, 42, 'T').butte(70, 28).butte(56, 20).butte(50, 14).plat(50);
     }),
+    // Dunes : des vagues de sable, et des dalles pour les survoler
     circuit('DUNES', b => {
-      b.butte(60, 16).sable(70).butte(60, 20).plat(30).objet('N', 0).plat(20);
-      b.section(40, [[0, [[30, 48, '\\14 -60 /22', [['N', 40]]], [42, 48, '/28'], [44, 64, '-60 ^14 -40 /20', [['S', 40]]], [95, 124, '-90 \\20 -40', [['T', 50]]]]], [400, [[0, 40, '-60 /20'], [44, 54, '\\14 -50 /20', [['R', 45]]], [42, 50, '-100 /24', [['N', 60]]]]]], 's330 p60 r r p40 s240');
-      b.montagne(60, 40, 'N').plat(40).table(36, 60).sable(70).pente(54, 44).plat(50);
-      b.section(30, [[0, [[32, 62, '-60 /22', [['N', 30]]], [44, 76, '\\16 -50 /20', [['S', 40]]], [95, 122, '-70 ^16 -50 /18', [['T', 86, 30]]], [100, 120, '-120', [['N', 60]]]]], [330, [[0, 42, '-60 ^14 -40 /24'], [44, 50, '/30'], [44, 62, '-90']]]], 'p60 s380 p60 s120', 44);
-      b.butte(70, 22).sable(100).plat(40).montagne(50, 40, 'S').plat(40).objet('N', 0).sable(90).pierre().plat(40);
-      b.section(42, [[0, [[30, 42, '-50 /22'], [42, 58, '\\16 -40 /22', [['N', 36]]], [42, 58, '\\16 -40 /22', [['T', 36]]], [42, 58, '-110']]]], 's400 p40');
-      b.butte(50, 18).butte(50, 18).sable(80).plat(40);
+      b.dune(14).dune(20).plat(30).objet('N', 0).dune(26).plat(30);
+      b.section(42, [[0, [[30, 64, '\\14 -60 /22', [['N', 40]]], [44, 66, '-70 /20', [['S', 35]]], [44, 76, '-60 \\16 -50', [['T', 100]]]]]], 'd16 d22 d18 d22 d16');
+      b.objet('R', 0).montagne(56, 40, 'N').plat(20).dune(30).dune(40).dune(30).plat(30).objet('N', 0);
+      b.section(46, [[0, [[30, 62, '-60 /24', [['N', 30]]], [95, 134, '-80 /20', [['T', 40]]], [95, 184, '-90', [['S', 45]]]]], [190, [[0, 62, '-70 /22'], [44, 74, '\\16 -60 /22', [['N', 45]]], [44, 72, '-90']]]], 'd18 d24 d28 d24 p30 r d20 d16');
+      b.plat(20).dune(36).dune(48).dune(36).plat(30).objet('N', 0).montagne(60, 42, 'S').plat(20).dune(24).dune(18).dune(12).plat(40);
     }),
+    // Vertige : deux escaliers vers le ciel, puis de très grands sauts dans le vide
     circuit('VERTIGE', b => {
-      b.section(40, [[0, [[30, 40, '-50 /24', [['N', 30]]], [44, 52, '/30'], [44, 74, '\\16 -50 /24', [['N', 40]]], [44, 74, '/34'], [46, 96, '-80 ^16 -50', [['S', 96, 28]]]]]], 'p60 s120 b20 r s140 p60').objet('N', -30);
-      b.montagne(54, 42, 'N').plat(40).pente(70, 60).plat(40).butte(50, 18).plat(20);
-      b.section(30, [[0, [[34, 80, '-50 /22'], [44, 96, '\\14 -50 /22', [['N', 40]]], [95, 142, '-70 /20', [['T', 40]]], [95, 186, '-100', [['S', 50]]]]], [230, [[0, 40, '-70 ^14 -50 /22'], [44, 58, '\\16 -60 /24', [['R', 46]]], [44, 56, '-60 ^16 -60 /24', [['N', 130]]]]]], 'p80 s200 r r p40 s160', 60);
-      b.butte(80, 28).plat(40).montagne(66, 44, 'T').plat(40).objet('N', 0).table(50, 40).plat(30);
-      b.section(44, [[0, [[30, 42, '/24'], [42, 56, '/28'], [44, 72, '/32'], [46, 92, '-60 /24', [['N', 30]]], [95, 158, '\\18 -60 /22', [['T', 46]]], [100, 140, '-90', [['N', 50]]]]], [370, [[0, 40, '-50 ^14 -40 /20'], [44, 54, '\\14 -50 /22', [['S', 40]]], [42, 52, '-80']]]], 's200 r s200 p60 b24 s100');
-      b.montagne(60, 40, 'N').plat(40).montagne(60, 40, 'S').plat(50).objet('N', 0).pente(60, 50).plat(30);
-      b.section(30, [[0, [[34, 72, '-60 /22'], [44, 90, '\\20 -40 /26', [['T', 40]]], [44, 86, '-60 \\30 -40']]]], 's260 p60', 50).butte(70, 24).plat(60);
+      b.butte(60, 18).plat(20).objet('N', 0);
+      b.section(44, [[0, [...escalier(44, 10, 18, { 2: 'N', 5: 'S', 8: 'N' }), [42, 224, '-130', [['T', 60], ['R', 100]]]]]], 'p120 b24 p60 r p80 b30 p120 s140 p60 b24');
+      b.plat(40).objet('N', 0).montagne(66, 42, 'N').plat(40).pente(70, 60).plat(40);
+      b.section(34, [[0, [...escalier(96, 9, 19, { 1: 'N', 4: 'T', 7: 'N' }), [42, 268, '-70 \\20 -50', [['S', 40]]]]], [560, [[0, 44, '-60 /24'], [44, 58, '-80', [['N', 40]]]]]], 'p80 s160 r p60 b20 s120', 60);
+      b.montagne(70, 44, 'T').plat(60);
     }),
+    // Canyon : on part du plateau, on plonge entre deux parois, on remonte en face
     circuit('CANYON', b => {
-      b.butte(60, 16).plat(20).objet('N', 0).pente(70, 60).plat(60);
-      b.section(28, [[0, [[34, 78, '-50 ^12 -40 /22', [['S', 30]]], [95, 142, '-90 /20', [['N', 45]]]]], [150, [[0, 40, '-60 /24'], [44, 56, '-60 /24', [['N', 30]]], [44, 72, '\\16 -70 /26', [['T', 50]]]]]], 'p60 r s160 r p60', 60);
-      b.montagne(70, 42, 'R').plat(30).objet('N', 0).pente(90, 76).plat(50).butte(60, 20).plat(20);
-      b.section(26, [[0, [[95, 130, '-60 /20', [['T', 30]]], [44, 142, '-60 /20'], [44, 156, '\\20 -90', [['S', 90]]]]], [60, [[0, 40, '-70 /22', [['N', 35]]], [44, 52, '-60'], [60, 40, '-70', [['N', 40]]]]]], 's120 r p40 r s120', 76);
-      b.butte(70, 26).butte(70, 30).plat(30).objet('N', 0).montagne(60, 40, 'T').plat(40);
-      b.section(46, [[0, [[30, 46, '/26'], [44, 62, '-40 /26', [['N', 20]]], [95, 134, '-100', [['S', 50]]], [60, 110, '-80', [['T', 40]]]]], [300, [[0, 40, '-60 ^14 -40 /22'], [44, 52, '-90 /20', [['N', 45]]]]]], 'p60 s180 r r p60 s80').plat(30);
-    }),
+      b.plat(20).butte(60, 16).plat(20).objet('N', 0);
+      b.section(26, [[0, [[34, 120, '-60 /20', [['N', 30]]], [95, 168, '-70', [['T', 35]]], [60, 122, '-60 /22', [['S', 30]]]]], [160, [[0, 40, '-60 /24', [['N', 30]]], [44, 56, '-60 /24'], [44, 72, '\\16 -60', [['R', 45]]]]]], 'p50 s170 r s160 p20', 110);
+      b.pente(110, 110).plat(50).objet('N', 0).montagne(56, 40, 'N').plat(40);
+      // le grand canyon : une terrasse à mi-pente de chaque côté
+      b.tremplin(40, 20).falaise(60).plat(110).objet('S', -50);
+      b.section(24, [[0, [[32, 66, '-50 /22'], [44, 80, '-50 /24', [['N', 25]]], [95, 148, '-80 /20', [['T', 40]]], [95, 190, '-70', [['S', 35]]], [60, 120, '-60']]], [200, [[0, 40, '-60'], [60, 40, '-70 /24', [['N', 35]]], [44, 54, '-60 /20']]]], 'p60 s200 r r s200 p20', 50);
+      b.pente(50, 50).plat(90).objet('N', -40).pente(60, 60).plat(60).butte(60, 20).plat(40);
+    }, 110),
+    // Ravins : sept entailles étroites dans un plateau ; on les saute, ou on descend et on remonte
     circuit('RAVINS', b => {
-      b.butte(60, 18).butte(60, 22).plat(20);
-      b.section(42, [[0, [[30, 58, '\\18 -50 /24', [['N', 44]]], [44, 64, '\\18 -50 /24', [['S', 44]]], [44, 70, '\\18 -50 /24', [['N', 44]]], [95, 138, '-110', [['T', 55]]]]]], 's90 r s90 p60 r s120 p60');
-      b.table(40, 50).plat(30).objet('N', 0).montagne(58, 40, 'S').plat(30).montagne(70, 42, 'R').plat(50);
-      b.section(44, [[0, [[30, 44, '/28'], [44, 62, '-60 ^16 -30 /22', [['N', 30]]], [95, 134, '-60 /20', [['T', 30]]], [44, 142, '\\16 -60 \\16 -40', [['S', 46]]]]], [330, [[0, 42, '-60 /22', [['N', 30]]], [44, 54, '/30'], [46, 74, '\\16 -80', [['N', 60]]]]]], 's180 r p40 b20 s160');
-      b.pente(80, 64).pierre().plat(40).objet('N', 0);
-      b.section(30, [[0, [[34, 84, '-50 /22', [['N', 25]]], [95, 146, '-90 ^18 -40', [['T', 109, 30]]]]], [120, [[0, 40, '-60 /22'], [44, 54, '-60 /22', [['S', 30]]], [44, 66, '\\16 -70']]]], 's200 r r s120', 64);
-      b.montagne(62, 40, 'N').plat(40).butte(60, 20).butte(60, 24).plat(40);
-    }),
+      b.plat(20).objet('N', 0).ravin(16, 50, 40, 'p', [32, 54, '-30 /14']).butte(50, 16);
+      b.ravin(20, 70, 50, 's', [34, 76, '-40 /16', [['N', 20]]]).plat(10).ravin(22, 90, 60, 'r', [36, 96, '-46 /18', [['S', 22]]]);
+      b.montagne(50, 40, 'N').plat(40).objet('N', 0).ravin(24, 90, 110, 's', [36, 98, '-60 /20', [['T', 30]]]).pierre().plat(30);
+      b.ravin(18, 60, 30).ravin(18, 60, 30).objet('R', -20).butte(60, 20).plat(20).objet('N', 0);
+      b.ravin(26, 90, 150, 'r', [36, 100, '-60 /22', [['N', 30]]]).montagne(56, 42, 'S').plat(30).ravin(22, 80, 60, 's', [36, 86, '-44 /18', [['T', 20]]]).butte(50, 16).plat(30);
+    }, 90),
+    // Tremplins : des rampes partout, au sol comme en l'air
     circuit('TREMPLINS', b => {
-      b.section(38, [[0, [[30, 40, '/24'], [42, 54, '/26'], [44, 70, '/28'], [44, 88, '/30'], [46, 108, '-100', [['S', 50]]]]]], 's120 p40 b18 r s120').objet('N', -40);
-      b.montagne(56, 40, 'N').plat(30).butte(60, 24).butte(68, 30).plat(30);
+      b.tremplin(50, 22).plat(90).tremplin(50, 28).plat(90).objet('N', 0);
+      b.section(38, [[0, [[30, 40, '/24'], [42, 54, '/26'], [44, 70, '/28'], [44, 88, '/30'], [46, 108, '-100', [['S', 50]]]]]], 's120 p40 b12 p20 r s120').objet('N', -40);
+      b.montagne(56, 40, 'N').plat(30).tremplin(40, 30).plat(80).tremplin(40, 36).plat(100);
       b.section(46, [[0, [[30, 48, '-30 /26', [['N', 15]]], [95, 120, '/26'], [44, 136, '/26'], [46, 152, '-80', [['T', 40]]]]], [200, [[0, 42, '-50 /24'], [44, 58, '/28'], [44, 74, '\\16 -50 /24', [['N', 40]]], [44, 74, '-80 /24', [['R', 40]]]]]], 'p60 s200 r p40 r s160');
       b.plat(20).objet('N', 0).ressort().plat(60).montagne(72, 44, 'S').plat(40).pente(70, 56).plat(40);
       b.section(28, [[0, [[34, 74, '/26'], [44, 92, '/26'], [95, 160, '-60 /22', [['T', 30]]], [95, 206, '-90', [['N', 45]]]]], [180, [[0, 40, '-70 /24', [['N', 35]]], [44, 58, '/30'], [46, 78, '\\18 -60 /24', [['S', 48]]], [44, 74, '-80']]]], 's160 r r p60 s160', 56);
-      b.butte(60, 20).montagne(60, 40, 'T').plat(40).tremplin(60, 32).plat(80);
+      b.tremplin(40, 24).plat(70).tremplin(50, 32).plat(90).tremplin(60, 40).plat(110);
     }),
+    // Nuages : une montagne pour décoller, puis presque tout le circuit se joue en altitude
     circuit('NUAGES', b => {
-      b.butte(60, 20).plat(20).objet('N', 0);
-      b.section(44, [[0, [[30, 46, '-40 /26', [['N', 20]]], [95, 120, '-60 /22', [['S', 30]]], [95, 168, '-80 \\20 -50', [['T', 40]]], [60, 120, '-70 /22', [['N', 35]]], [95, 166, '-80', [['S', 40]]]]], [190, [[0, 42, '-50 ^14 -40 /22'], [44, 56, '\\14 -50', [['N', 40]]], [70, 42, '-70 /24', [['R', 35]]], [44, 58, '-90']]]], 's200 r s160 p40 r s160');
-      b.montagne(64, 42, 'N').plat(30).montagne(64, 42, 'T').plat(40).pente(90, 80).plat(50).objet('N', -20);
-      b.section(30, [[0, [[34, 98, '-50 /22', [['N', 25]]], [95, 162, '-70 /22', [['T', 35]]], [95, 212, '-100', [['S', 50]]]]], [150, [[0, 42, '-60 /24'], [44, 60, '-50 /24', [['N', 25]]], [44, 76, '/32'], [46, 98, '\\20 -60 \\20 -30', [['S', 50]]]]]], 'p50 r s180 r s160', 80);
-      b.butte(70, 28).plat(30).objet('N', 0).table(44, 60).plat(30);
-      b.section(46, [[0, [[30, 50, '/28'], [44, 70, '/28'], [95, 138, '-60 /22', [['N', 30]]], [44, 150, '\\18 -70', [['T', 54]]]]]], 's160 r r s140 p60').montagne(58, 40, 'S').plat(60);
-    }),
+      b.plat(10).objet('N', 0).pente(110, 100).plat(50);
+      b.section(30, [[0, [[34, 118, '-60 /20', [['N', 30]]], [44, 128, '-50 /20'], [44, 136, '\\12 -60 /22', [['S', 40]]], [44, 140, '-70 /20', [['N', 35]]], [44, 150, '-50 \\16 -50 /22', [['T', 90]]], [44, 148, '-60 /20', [['R', 30]]], [44, 158, '-90', [['N', 45]]]]], [300, [[0, 200, '-90', [['S', 45]]], [200, 212, '-80', [['T', 40]]]]]], 'p80 s200 p60 b20 p60 r s160 p60', 100);
+      b.objet('N', 0).montagne(64, 42, 'N').plat(20).pente(120, 110).plat(50).objet('N', -10);
+      b.section(30, [[0, [[34, 128, '-50 /22'], [44, 140, '-60 /20', [['N', 30]]], [44, 150, '\\14 -50 \\14 -50 /22', [['T', 100]]], [44, 136, '-70 /22', [['S', 35]]], [44, 148, '-60 /20', [['N', 30]]], [44, 158, '-50 /20'], [44, 166, '-100', [['T', 50]]]]], [420, [[0, 204, '-100', [['S', 50]]]]]], 's180 p60 r p60 b24 s200 p80', 110);
+      b.plat(60);
+    }, 0, true),
+    // Sommets : une chaîne de montagnes de plus en plus hautes
     circuit('SOMMETS', b => {
-      b.butte(60, 20).butte(64, 26).plat(20).objet('N', 0).montagne(70, 42, 'N').plat(40);
-      b.section(46, [[0, [[30, 48, '/28'], [44, 66, '-30 /26', [['N', 15]]], [95, 138, '-50 /22', [['S', 25]]], [95, 184, '-80 \\24 -40', [['T', 40]]]]], [260, [[0, 42, '-50 /24'], [44, 56, '/30'], [46, 78, '\\18 -50 /26', [['N', 42]]], [44, 76, '-70', [['R', 35]]]]]], 's180 r r s160 r p40');
-      b.pente(80, 70).pierre().plat(40).objet('N', 0);
-      b.section(32, [[0, [[34, 92, '/28'], [95, 160, '-50 ^16 -30 /22', [['T', 66, 28]]], [44, 178, '\\18 -60', [['S', 44]]]]], [120, [[0, 42, '/28'], [44, 58, '/30'], [46, 80, '\\18 -50 /24', [['N', 42]]], [44, 76, '-80 \\24', [['S', 40]]]]]], 's160 b20 r s140', 70);
-      b.montagne(62, 40, 'N').plat(30).montagne(70, 44, 'T').plat(30).montagne(62, 40, 'S').plat(40).ressort().plat(70).objet('N', 0);
-      b.section(48, [[0, [[30, 50, '-40 /28', [['N', 20]]], [44, 70, '/30'], [95, 144, '/30'], [46, 166, '-60 /24', [['T', 30]]], [95, 222, '-90', [['N', 45]]]]], [240, [[0, 42, '-60 ^16 -30 /24'], [44, 58, '\\16 -40 /26', [['S', 34]]], [44, 60, '/32'], [46, 82, '-60 \\26 -40']]]], 's220 r s160 r r s120');
-      b.butte(60, 24).butte(68, 30).plat(50).tremplin(60, 36).plat(90);
+      b.butte(60, 22).plat(20).objet('N', 0).montagne(56, 40, 'N').plat(20).pente(76, 76).pente(40, -40).pente(54, 54).pente(90, -90).plat(30).objet('S', 0);
+      b.pente(70, 70).pente(36, -36).pente(66, 66).pierre().pente(100, -100).plat(30).objet('N', 0).montagne(74, 42, 'T').plat(20);
+      b.section(40, [[0, [[30, 46, '-50 /24', [['N', 25]]], [44, 62, '/30'], [46, 84, '-60 /24', [['S', 30]]], [44, 102, '-50 ^18 -50', [['T', 68, 30]]], [95, 150, '-90', [['N', 45]]]]]], 'p60 r r s100 b24 b30 b36 b28').objet('N', 0);
+      b.pente(90, 90).pente(50, -50).pente(70, 70).plat(30).butte(50, 20).pente(60, -60).pente(80, 80).pente(130, -130).plat(30).objet('R', 0);
+      b.montagne(80, 44, 'N').plat(10).montagne(90, 44, 'S').plat(10).montagne(100, 44, 'T').plat(40).objet('N', 0);
+      b.pente(60, 60).pierre().pente(60, 60).plat(20).section(24, [[0, [[34, 126, '-50 /22', [['N', 25]]], [44, 142, '-60 /24', [['S', 30]]], [44, 160, '-90', [['T', 50]]]]]], 'p60 b30 b40 b30 p40', 120).ressort().plat(120).butte(60, 20).plat(40);
     })
   ];
   // Temps accordés en secondes, niveaux A (facile), B, C (difficile)
-  const LIMITES = [[50, 41, 34], [77, 57, 46], [80, 53, 45], [47, 37, 32], [58, 41, 35], [57, 42, 35], [60, 42, 36], [66, 47, 41]];
+  const LIMITES = [[49, 40, 33], [71, 58, 48], [54, 44, 37], [38, 31, 26], [44, 35, 30], [66, 53, 45], [40, 32, 27], [58, 47, 39]];
   const AJOUT_T = 5, AJOUT_N = 5, MOTARDS_MAX = 4;
 
   /* ---------- Terrain ---------- */
@@ -212,7 +224,7 @@ const Moto = (() => {
   /* ---------- Course ---------- */
   function course(n, niveau) {
     const c = CIRCUITS[n];
-    return { c, etat: 'sol', s: c.surfaces[0], x: 60, y: 0, v: 0, vx: 0, vy: 0, a: 0, cabre: 0, av: 0, rot: 0,
+    return { c, etat: 'sol', s: c.surfaces[0], x: 60, y: c.surfaces[0].h[60], v: 0, vx: 0, vy: 0, a: 0, cabre: 0, av: 0, rot: 0,
       nitros: REG.nitros, S: 0, R: false, jet: false, pris: new Set(), faits: new Set(), temps: LIMITES[n][niveau] * 60,
       images: 0, minuterie: 0, bride: 1, evt: [], fini: false, perdu: false, chutes: 0, motards: 0, bPrec: false, feu: 0, pousse: 0, axe: 0, libre: 0, sens: 1, ecartArc: 0, miroir: false };
   }
@@ -405,7 +417,7 @@ const Moto = (() => {
 
   // L'adversaire suit exactement les règles du joueur : même moteur, 4 nitros au départ, mêmes bonus à ramasser.
   // Niveaux A, B, C : vitesse de pointe réduite (80, 90, 100 %), valeur accordée aux nitros, délai avant la première nitro
-  const PRIX_A = [120, 120, 80, 120, 120, 120, 120, 120], PRIX_B = [60, 60, 50, 60, 60, 60, 60, 60], PRIX_C = [35, 20, 20, 20, 20, 25, 20, 40];
+  const PRIX_A = [80, 100, 15, 50, 100, 20, 100, 25], PRIX_B = [60, 50, 50, 35, 15, 40, 50, 25], PRIX_C = [25, 25, 20, 20, 20, 30, 20, 20];
   function rival(n, niveau) { const j = course(n, niveau); j.temps = 1e9; j.bride = [0.8, 0.9, 1][niveau]; j.prix = [PRIX_A[n], PRIX_B[n], PRIX_C[n]][niveau]; j.reflexe = [120, 60, 24][niveau]; return j; }
 
   return { pilote, champion, rival, CIRCUITS, LIMITES, REG, course, step, centre, alt, pente, dans, dessous, ecart, tomber };
@@ -574,12 +586,12 @@ addEventListener('pointerup', audio); addEventListener('contextmenu', e => e.pre
 
 /* ---------- Déroulement ---------- */
 let ecran = 'titre', choix = 0, niveau = 0, j = null, depart = 0, pause = false, camX = 0, camY = 0, t = 0, message = '', msgT = 0, record = false, attente = 0, duel = false, adv = null, trace = [], plusUn = 0;
-const cle = () => 'record5:' + choix; // changer le numéro quand les tracés changent
+const cle = () => 'record6:' + choix; // changer le numéro quand les tracés changent
 const chrono = n => { const s = n / 60, m = Math.floor(s / 60); return m + "'" + (s % 60).toFixed(2).padStart(5, '0'); };
 function lancer() {
   j = Moto.course(choix, niveau); adv = null; trace = []; plusUn = 0;
   if (duel) { adv = Moto.rival(choix, niveau); }
-  ecran = 'course'; depart = 150; pause = false; camX = 10; camY = -40; msgT = 0; record = false; fronts = []; }
+  ecran = 'course'; depart = 150; pause = false; camX = 10; camY = j.y - 40; msgT = 0; record = false; fronts = []; }
 function avancer() {
   t++;
   const f = fronts; fronts = [];
@@ -665,6 +677,10 @@ function decor(c) {
     for (let x = Math.max(0, a - 2); x < Math.min(W, z + 2); x++) { const y = Y(Moto.alt(s, s.x0 + x - a)); rect(3, x, y - 2, 1, 13); }
     for (let x = Math.max(0, a); x < Math.min(W, z); x++) {
       const u = x - a, y = Y(Moto.alt(s, s.x0 + u)), bord = u < 2 || x >= z - 2;
+      if (c.nuages) { // dessous festonné
+        const e = bord ? 4 : 6 + Math.round(3 * Math.abs(Math.sin(u * Math.PI / 16)));
+        rect(0, x, y, 1, 2); rect(3, x, y + 2, 1, e - 2); rect(0, x, y + e, 1, 1); if (u < 1 || x === z - 1) rect(0, x, y, 1, e); continue;
+      }
       rect(0, x, y, 1, bord ? 9 : 2); if (bord) continue;
       rect(u % 8 < 4 ? 3 : 2, x, y + 2, 1, 5); rect(0, x, y + 7, 1, 2);
     }
@@ -743,11 +759,11 @@ function tableau() {
 function boite(l, y = 38) { // [texte, ...] centrés
   const h = l.length * 12 + 8; rect(0, 12, y, W - 24, h); rect(3, 14, y + 2, W - 28, h - 4); l.forEach((s, i) => texte(s, null, y + 9 + i * 12));
 }
-// Aperçu du circuit au cinquième de sa taille, qui défile du départ à l'arrivée puis recommence
+// Aperçu du circuit à petite échelle, qui défile du départ à l'arrivée puis recommence
 let vuChoix = -1, vuT = 0;
 function apercu(c, x0, y0, l, h) {
   if (vuChoix !== choix) { vuChoix = choix; vuT = t; }
-  const E = 5, course = Math.ceil(c.arrivee / E) - l + 24, age = (t - vuT) % (course * 2 + 180);
+  const haut = Math.max(...c.surfaces.map(q => Math.max(...q.h)), ...c.arcs.map(b => b.y + b.r)), E = Math.max(5, Math.ceil(haut / (h - 8))), course = Math.ceil(c.arrivee / E) - l + 24, age = (t - vuT) % (course * 2 + 180);
   const dep = Math.max(0, Math.min(course, (age - 60) >> 1)), bas = y0 + h - 5, sol = c.surfaces[0];
   g.save(); g.beginPath(); g.rect(x0, y0, l, h); g.clip();
   rect(3, x0, y0, l, h);
