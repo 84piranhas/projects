@@ -290,9 +290,7 @@ def build_index():
 html[lang="fr"] .en,html[lang="en"] .fr{{display:none}}
 body{{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 'IBM Plex Sans',system-ui,sans-serif}}
 .wrap{{max-width:980px;margin:0 auto;padding:40px 16px 64px}}
-.top{{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:40px}}
-.top a{{color:var(--muted);text-decoration:none;font-size:15px}}
-.top a:hover{{color:var(--ink);text-decoration:underline}}
+.top{{display:flex;justify-content:flex-end;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:40px}}
 .lang{{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden}}
 .lang button{{font:inherit;font-size:14px;font-weight:600;padding:8px 14px;min-height:40px;border:0;background:var(--surface);color:var(--muted);cursor:pointer}}
 .lang button[aria-pressed="true"]{{background:var(--ink);color:var(--bg)}}
@@ -319,12 +317,12 @@ h2{{font-size:22px;margin:0 0 16px;letter-spacing:-.01em}}
 @media (max-width:640px){{.hist li{{grid-template-columns:1fr}}.hist .hlinks{{grid-column:1}}}}
 footer{{margin-top:48px;color:var(--muted);font-size:14px}}
 footer a{{color:inherit}}
+footer p{{margin:8px 0 0}}
 </style>
 </head>
 <body>
 <div class="wrap">
 <div class="top">
-<a href="../">← 84piranhas · <span class="fr" lang="fr">projets</span><span class="en" lang="en">projects</span></a>
 <div class="lang" role="group" aria-label="Langue / Language">
 <button type="button" data-lang="fr" aria-pressed="true">FR</button>
 <button type="button" data-lang="en" aria-pressed="false">EN</button>
@@ -351,6 +349,7 @@ footer a{{color:inherit}}
 <footer>
 {both("Sources : documentation et annonces Anthropic, mesures indépendantes Artificial Analysis ; le détail figure au pied de chaque affiche. Ces affiches ne remplacent pas une évaluation sur vos propres cas d'usage.", "Sources: Anthropic documentation and announcements, independent measurements by Artificial Analysis; details at the foot of each poster. These posters are no substitute for evaluating models on your own use cases.")}
 · <a href="https://github.com/84piranhas/projects/tree/main/Claude-models">Source</a>
+<p>{both('Claude-models fait partie des <a href="../">projets de 84piranhas</a>.', "Claude-models is one of <a href='../'>84piranhas' projects</a>.")}</p>
 </footer>
 </div>
 <script>
